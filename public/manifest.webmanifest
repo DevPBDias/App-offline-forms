@@ -1,0 +1,17 @@
+{
+  "name": "SIGA - Formularios Ambientais",
+  "short_name": "SIGA",
+  "description": "Cadastro ambiental offline para os Anexos A, B e C",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

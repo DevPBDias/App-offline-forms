@@ -203,12 +203,12 @@ function Card({ item }: { item: RecordItem }) {
         <button
           type="button"
           disabled={generating || !completed}
-          title={completed ? undefined : "Conclua o formulário para gerar o PDF."}
+          title={completed ? undefined : "Conclua o formulário para baixar o PDF."}
           onClick={() => onGenerateOne(item)}
           className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50"
         >
           <ArrowDownToLine size={17} aria-hidden="true" />
-          {completed ? "Gerar PDF" : "Conclua para gerar PDF"}
+          {completed ? "Baixar PDF" : "Conclua para baixar PDF"}
         </button>
         {isAdmin ? <div className="flex flex-wrap items-center gap-2">
             <button

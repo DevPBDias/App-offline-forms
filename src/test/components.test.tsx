@@ -370,7 +370,7 @@ describe("main components", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Conclua para gerar PDF" }),
+      screen.getByRole("button", { name: "Conclua para baixar PDF" }),
     ).toBeDisabled();
   });
 });

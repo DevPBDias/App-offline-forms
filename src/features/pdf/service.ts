@@ -57,7 +57,13 @@ export async function exportPdf(pdfDocument: PDFDocument, filename: string) {
     canShare?: (data: ShareData) => boolean;
     share?: (data: ShareData) => Promise<void>;
   };
-  if (typeof shareNavigator.share === "function" && (!shareNavigator.canShare || shareNavigator.canShare({ files: [file] }))) {
+  const isTouchDevice =
+    window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  if (
+    isTouchDevice &&
+    typeof shareNavigator.share === "function" &&
+    (!shareNavigator.canShare || shareNavigator.canShare({ files: [file] }))
+  ) {
     try {
       await shareNavigator.share({ title: filename, text: "Relatório gerado pelo SIGA", files: [file] });
       return;
@@ -67,7 +73,6 @@ export async function exportPdf(pdfDocument: PDFDocument, filename: string) {
   }
   const url = URL.createObjectURL(blob);
   const link = window.document.createElement("a");
-  if (!link) return;
   link.href = url;
   link.download = filename;
   window.document.body.appendChild(link);

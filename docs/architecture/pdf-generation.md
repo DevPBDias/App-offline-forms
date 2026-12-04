@@ -15,13 +15,25 @@ A geracao de PDFs ocorre no navegador com `pdf-lib`. Os dados sao recuperados da
 ## Comportamento
 
 - Registros concluidos geram documentos finais.
-- Registros incompletos geram documentos identificados como RASCUNHO e indicam pendencias conhecidas.
+- Registros incompletos nao geram PDF. A regra e validada no formulario e novamente no gerador.
+- Editar um registro concluido o devolve ao estado de rascunho; e preciso conclui-lo novamente antes de exportar.
 - Campos sem valor aparecem como `Nao informado`.
 - Fotos sao embarcadas diretamente dos Blobs persistidos no IndexedDB, em proporcao original.
+- O Anexo B exige pelo menos uma foto ainda ativa no aparelho; uma foto com exclusao enfileirada nao conta.
 - Fotos grandes podem ser reduzidas em navegador antes da incorporacao.
 - PDFs combinados seguem a ordem Anexo A, Anexo B e Anexo C.
 
 A aplicacao nao envia dados para APIs externas durante a composicao.
+
+## Regras de conclusao
+
+As regras foram definidas com base nos modelos das paginas 32–40 do TDR e na confirmacao do responsavel pelo produto:
+
+- **Anexo A:** todos os campos do modelo, CPF valido, os 11 parametros macroscopicos e o croqui. A descricao de outra condicao e a de outros usos so sao exigidas quando essas opcoes forem selecionadas. O texto “CPF incluido” e tratado como instrucao do TDR, nao como um segundo campo; dados antigos podem ser migrados do campo legado ao salvar.
+- **Anexo B:** data, identificacao da nascente, localizacao, descricao, proposicao de acoes e ao menos uma fotografia persistida.
+- **Anexo C:** data, nome e CPF valido do produtor, municipio e nome da propriedade. Os demais campos, inclusive listas repetiveis, sao opcionais; CPF do proprietario, quando informado, deve ser valido.
+
+No Anexo A, a soma 21 permanece sem classe porque o TDR define a Classe E como “abaixo de 21”. A tela e o PDF sinalizam que essa pontuacao nao tem classificacao oficial; o sistema nao a converte para outra classe.
 
 ## Inspecao visual automatizada
 
@@ -32,3 +44,5 @@ Execute:
 ```bash
 npm run test:pdf:visual
 ```
+
+**Pendencia visual:** a ultima inspecao dos artefatos encontrou o titulo do Anexo A cortado e texto de tabelas sobreposto nos PDFs dos Anexos A e C. Os testes confirmam que os PDFs podem ser abertos, mas o layout ainda precisa ser corrigido e inspecionado antes do uso oficial.

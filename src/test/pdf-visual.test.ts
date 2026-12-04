@@ -1,14 +1,16 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
-import { describe, expect, it } from "vitest";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { generateAnexoA } from "@/features/pdf/anexo-a";
 import { generateAnexoB } from "@/features/pdf/anexo-b";
 import { generateAnexoC } from "@/features/pdf/anexo-c";
 import { generateCombinedPdf } from "@/features/pdf/service";
+import { A4, margin } from "@/features/pdf/layout";
 import type { AnexoARecord, AnexoBRecord, AnexoCRecord, Photograph } from "@/domain/types";
 import { photographRepository } from "@/db/repositories";
+import { fetchPdfLogo } from "@/test/pdf-assets";
 
 const now = "2026-11-22T20:00:00.000Z";
 const base = {
@@ -45,7 +47,7 @@ async function saveAndInspect(name: string, pdf: { save(): Promise<Uint8Array>; 
   await writeFile(path.join(outputDirectory, name), bytes);
 
   const document = await getDocument({
-    data: bytes,
+    data: bytes.slice(),
     useSystemFonts: true,
     disableFontFace: true,
   }).promise;
@@ -54,6 +56,14 @@ async function saveAndInspect(name: string, pdf: { save(): Promise<Uint8Array>; 
 
   for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
     const page = await document.getPage(pageNumber);
+    if (pageNumber === 1) {
+      const operatorList = await page.getOperatorList();
+      expect(
+        operatorList.fnArray.filter(
+          (operator) => operator === OPS.paintImageXObject,
+        ).length,
+      ).toBeGreaterThanOrEqual(2);
+    }
     const text = await page.getTextContent();
     const textLength = text.items
       .map((item) => ("str" in item ? item.str : ""))
@@ -77,7 +87,36 @@ async function saveAndInspect(name: string, pdf: { save(): Promise<Uint8Array>; 
   return { bytes, pageCount };
 }
 
+async function getPageTextItems(bytes: Uint8Array, pageNumber: number) {
+  const document = await getDocument({
+    data: bytes.slice(),
+    useSystemFonts: true,
+    disableFontFace: true,
+  }).promise;
+  const page = await document.getPage(pageNumber);
+  const content = await page.getTextContent();
+  const textItems: Array<{ str: string; width: number; transform: number[] }> = [];
+  for (const item of content.items) {
+    if ("str" in item) {
+      textItems.push({
+        str: item.str,
+        width: item.width,
+        transform: item.transform,
+      });
+    }
+  }
+  return textItems;
+}
+
 describe("automated PDF visual artifacts", () => {
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchPdfLogo);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it("creates representative Anexo A, B and C pages", async () => {
     const a: AnexoARecord = {
       ...base,
@@ -99,6 +138,7 @@ describe("automated PDF visual artifacts", () => {
         vazao: "significativa",
         aspecto: "limpa",
         condicao: "natural",
+        usos: ["dessedentacao_animal"],
         geomorfologia: "concavidade",
         estratoVegetacional: "arboreo",
         impacto: {
@@ -124,9 +164,12 @@ describe("automated PDF visual artifacts", () => {
         descricaoErosao: "Sulcos observados a jusante da area de exsudacao.",
         lixo: "Poucos residuos domesticos.",
         lancamentoEsgoto: "Nao observado",
+        descricaoEsgoto: "Nao se aplica.",
         usoTerraProximo: "Pastagem e pequenas lavouras",
         distanciaNascenteKm: "0.35",
+        descricaoUsoTerra: "Pastagem e lavouras em pequenas propriedades.",
         outrasObservacoes: "Texto representativo com acentos: agua, erosao, protecao e propriedades.",
+        croqui: `data:image/png;base64,${Buffer.from(png).toString("base64")}`,
         completionStatus: "completed",
       },
     };
@@ -218,6 +261,88 @@ describe("automated PDF visual artifacts", () => {
       saveAndInspect("Anexo-B-cinco-fotos.pdf", bPdf),
       saveAndInspect("Anexo-C-visual.pdf", cPdf),
     ]);
+
+    const [aPageItems, aPageTwoItems, cPageItems, cPageTwoItems] = await Promise.all([
+      getPageTextItems(aResult.bytes, 1),
+      getPageTextItems(aResult.bytes, 2),
+      getPageTextItems(cResult.bytes, 1),
+      getPageTextItems(cResult.bytes, 2),
+    ]);
+    const aTitle =
+      "FORMULÁRIO PARA CARACTERIZAÇÃO E DIAGNÓSTICO DAS NASCENTES IDENTIFICADAS";
+    expect(aPageItems.map((item) => item.str).join(" ")).toContain(aTitle);
+    const aTitleItems = aPageItems.filter(
+      (item) =>
+        item.str.includes("FORMULÁRIO") ||
+        item.str.includes("NASCENTES IDENTIFICADAS"),
+    );
+    expect(aTitleItems.length).toBeGreaterThan(1);
+    expect(
+      aTitleItems.every((item) => item.width <= A4.width - margin * 2),
+    ).toBe(true);
+
+    const assertTableRowClearance = (
+      items: Awaited<ReturnType<typeof getPageTextItems>>,
+      header: string,
+      firstValue: string,
+    ) => {
+      const headerItem = items.find((item) => item.str === header);
+      const firstValueItem = items.find((item) => item.str === firstValue);
+      expect(headerItem).toBeDefined();
+      expect(firstValueItem).toBeDefined();
+      if (!headerItem || !firstValueItem) {
+        throw new Error(`Tabela nao encontrada: ${header}/${firstValue}`);
+      }
+      expect(headerItem.transform[5] - firstValueItem.transform[5]).toBeGreaterThan(16);
+    };
+    const assertContentClearance = (
+      items: Awaited<ReturnType<typeof getPageTextItems>>,
+      previousContent: string,
+      nextContent: string,
+      minimumGap: number,
+    ) => {
+      const previousItem = items.find((item) => item.str.includes(previousContent));
+      const nextItem = items.find((item) => item.str.includes(nextContent));
+      expect(previousItem).toBeDefined();
+      expect(nextItem).toBeDefined();
+      if (!previousItem || !nextItem) {
+        throw new Error(`Conteudo nao encontrado: ${previousContent}/${nextContent}`);
+      }
+      expect(previousItem.transform[5] - nextItem.transform[5]).toBeGreaterThan(minimumGap);
+    };
+    assertTableRowClearance(aPageItems, "Parametro", "Cor da agua");
+    assertTableRowClearance(cPageItems, "Tipo", "Milho");
+    const aSummaryPageItems = aPageItems.some((item) =>
+      item.str.includes("Somatorio"),
+    )
+      ? aPageItems
+      : aPageTwoItems;
+    expect(aSummaryPageItems.map((item) => item.str).join(" ")).toContain(
+      "Somatorio",
+    );
+    if (aSummaryPageItems === aPageItems) {
+      assertContentClearance(
+        aPageItems,
+        "Equipamentos urbanos",
+        "Somatorio",
+        15,
+      );
+    }
+    assertContentClearance(
+      cPageItems,
+      "Feijao",
+      "Criacao de animais",
+      20,
+    );
+    expect(cPageItems.map((item) => item.str).join(" ")).not.toContain(
+      "Informacoes ambientais",
+    );
+    expect(cPageTwoItems.map((item) => item.str).join(" ")).toContain(
+      "Informacoes ambientais",
+    );
+    expect(cPageTwoItems.map((item) => item.str).join(" ")).toContain(
+      "Adubo - tipo",
+    );
 
     for (const photograph of photographs) await photographRepository.put(photograph);
     const combined = await generateCombinedPdf([

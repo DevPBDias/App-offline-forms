@@ -1,4 +1,4 @@
-create table if not public.anexo_a (
+create table if not exists public.anexo_a (
   id uuid primary key,
   owner_id uuid not null references auth.users(id) on delete cascade,
   schema_version integer not null default 1,
@@ -9,7 +9,7 @@ create table if not public.anexo_a (
   deleted_at timestamptz
 );
 
-create table if not public.anexo_b (
+create table if not exists public.anexo_b (
   id uuid primary key,
   owner_id uuid not null references auth.users(id) on delete cascade,
   schema_version integer not null default 1,
@@ -20,7 +20,7 @@ create table if not public.anexo_b (
   deleted_at timestamptz
 );
 
-create table if not public.anexo_c (
+create table if not exists public.anexo_c (
   id uuid primary key,
   owner_id uuid not null references auth.users(id) on delete cascade,
   schema_version integer not null default 1,
@@ -31,7 +31,7 @@ create table if not public.anexo_c (
   deleted_at timestamptz
 );
 
-create table if not public.photographs (
+create table if not exists public.photographs (
   id uuid primary key,
   record_id uuid not null,
   record_type text not null check (record_type in ('anexo_a', 'anexo_b', 'anexo_c')),
@@ -48,7 +48,7 @@ create table if not public.photographs (
   created_at timestamptz not null default timezone('utc', now())
 );
 
-create table if not public.sync_operations (
+create table if not exists public.sync_operations (
   id uuid primary key,
   idempotency_key text not null unique,
   record_id uuid not null,

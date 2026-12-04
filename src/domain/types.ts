@@ -9,7 +9,9 @@ export type UploadStatus =
   | "pending_upload"
   | "uploading"
   | "uploaded"
-  | "error_upload";
+  | "error_upload"
+  | "pending_delete"
+  | "error_delete";
 
 interface BaseRecord {
   id: string;
@@ -47,17 +49,22 @@ export interface Photograph {
   uploadStatus: UploadStatus;
   uploadedAt?: string;
   error?: string;
+  ownerId?: string;
+  storagePath?: string;
 }
 
 export type SyncOperationStatus =
   | "pending"
   | "syncing"
   | "completed"
-  | "failed";
+  | "failed"
+  | "conflict";
 
 export interface SyncOperation {
   id: string;
   idempotencyKey: string;
+  actorId?: string;
+  vaultUserId?: string;
   recordId: string;
   recordType: "anexo_a" | "anexo_b" | "anexo_c" | "photograph";
   operationType: "create" | "update" | "delete";
@@ -68,4 +75,61 @@ export interface SyncOperation {
   updatedAt: string;
   nextAttemptAt: string;
   lastError?: string;
+}
+
+export interface EncryptedJson {
+  __sigaEncrypted: "aes-gcm-v1";
+  iv: string;
+  ciphertext: string;
+}
+
+export interface EncryptedBlob {
+  __sigaEncrypted: "aes-gcm-v1";
+  iv: string;
+  ciphertext: Blob;
+}
+
+export type StoredAnexoARecord = Omit<AnexoARecord, "data"> & {
+  data: AnexoARecord["data"] | EncryptedJson;
+  vaultUserId?: string;
+};
+
+export type StoredAnexoBRecord = Omit<AnexoBRecord, "data"> & {
+  data: AnexoBRecord["data"] | EncryptedJson;
+  vaultUserId?: string;
+};
+
+export type StoredAnexoCRecord = Omit<AnexoCRecord, "data"> & {
+  data: AnexoCRecord["data"] | EncryptedJson;
+  vaultUserId?: string;
+};
+
+export type StoredPhotograph = Omit<Photograph, "blob"> & {
+  blob: Photograph["blob"] | EncryptedBlob;
+  vaultUserId?: string;
+  encryptedMetadata?: EncryptedJson;
+};
+
+export type StoredSyncOperation = Omit<SyncOperation, "payload"> & {
+  payload: SyncOperation["payload"] | EncryptedJson;
+};
+
+export interface OfflineVault {
+  userId: string;
+  emailHash: string;
+  salt: string;
+  checkIv: string;
+  checkCiphertext: string;
+  ready: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PersistedVaultSession {
+  id: "active";
+  userId: string;
+  email: string;
+  key: CryptoKey;
+  allowForeignRecords: boolean;
+  updatedAt: string;
 }

@@ -2,23 +2,33 @@
 
 import { useEffect, useRef } from "react";
 import { useAuth } from "@/features/auth/auth-provider";
+import { isSigaAdmin } from "@/features/auth/admin";
 import { SyncService } from "@/sync/sync-service";
 import { createSupabaseSyncTransport } from "@/sync/supabase-transport";
 
 export function SyncManager() {
   const auth = useAuth();
   const running = useRef(false);
-  const userId = auth.status === "authenticated" ? auth.user.id : "";
+  const authenticated = auth.status === "authenticated";
+  const mode = authenticated ? auth.mode : "";
+  const userId = authenticated ? auth.user.id : "";
+  const admin = authenticated && isSigaAdmin(auth.user);
 
   useEffect(() => {
-    if (auth.status !== "authenticated") return;
-    const service = new SyncService(createSupabaseSyncTransport(), 8);
+    if (!authenticated || mode !== "online") return;
+    const service = new SyncService(
+      createSupabaseSyncTransport(userId),
+      8,
+      { userId, isAdmin: admin },
+    );
 
     const resume = async () => {
       if (running.current) return;
       running.current = true;
       try {
         await service.resume();
+      } catch (error) {
+        console.error("Falha ao sincronizar formularios com o Supabase.", error);
       } finally {
         running.current = false;
       }
@@ -38,7 +48,7 @@ export function SyncManager() {
       window.removeEventListener("online", resume);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
-  }, [auth.status, userId]);
+  }, [authenticated, mode, userId, admin]);
 
   return null;
 }

@@ -1,13 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { anexoASchema, type AnexoAData } from "@/features/forms/schemas";
+import {
+  describeCompletionIssues,
+  getAnexoACompletionIssues,
+} from "@/features/forms/completion";
 import { Form, inputClass } from "@/features/forms/components";
 import { CroquiCanvas } from "@/features/forms/croqui-canvas";
 import { useAutosaveRecord } from "@/features/forms/use-autosave-record";
-import { db } from "@/db/schema";
+import { loadRecordWithRemoteFallback } from "@/features/forms/load-record";
+import Link from "next/link";
+import { LoadingIndicator } from "@/components/loading-indicator";
 
 const impactFields = [
   ["corAgua", "Cor da agua", ["Escura", "Clara", "Transparente"]],
@@ -30,22 +37,6 @@ const impactFields = [
     ["A menos de 50 m", "Entre 50 e 100 m", "A mais de 100 m"],
   ],
 ] as const;
-
-function cpfValido(value?: string) {
-  if (!value) return true;
-  const cpf = value.replace(/\D/g, "");
-  if (!/^\d{11}$/.test(cpf) || /^(\d)\1+$/.test(cpf)) return false;
-  let soma = 0;
-  for (let i = 0; i < 9; i++) soma += Number(cpf[i]) * (10 - i);
-  let digito = 11 - (soma % 11);
-  if (digito >= 10) digito = 0;
-  if (digito !== Number(cpf[9])) return false;
-  soma = 0;
-  for (let i = 0; i < 10; i++) soma += Number(cpf[i]) * (11 - i);
-  digito = 11 - (soma % 11);
-  if (digito >= 10) digito = 0;
-  return digito === Number(cpf[10]);
-}
 
 export function classifyMacroscopicImpact(values: AnexoAData["impacto"]) {
   const keys = [
@@ -77,15 +68,28 @@ export function classifyMacroscopicImpact(values: AnexoAData["impacto"]) {
 }
 
 export function AnexoAForm() {
-  const [recordId] = useState(() => {
-    if (typeof window !== "undefined") {
-      const id = new URLSearchParams(window.location.search).get("id");
-      if (id) return id;
-    }
-    return crypto.randomUUID();
-  });
+  const searchParams = useSearchParams();
+  const requestedRecordId = searchParams.get("id") || null;
+  return (
+    <AnexoARecordForm
+      key={requestedRecordId ?? "new"}
+      requestedRecordId={requestedRecordId}
+    />
+  );
+}
+
+function AnexoARecordForm({
+  requestedRecordId,
+}: {
+  requestedRecordId: string | null;
+}) {
+  const [newRecordId] = useState(() => crypto.randomUUID());
+  const recordId = requestedRecordId ?? newRecordId;
   const [section, setSection] = useState(0);
   const [message, setMessage] = useState("");
+  const [recordLoaded, setRecordLoaded] = useState(false);
+  const [recordFound, setRecordFound] = useState(false);
+  const requestedRecord = Boolean(requestedRecordId);
   const form = useForm<AnexoAData>({
     resolver: zodResolver(anexoASchema),
     defaultValues: { impacto: {}, usos: [], completionStatus: "draft" },
@@ -102,43 +106,60 @@ export function AnexoAForm() {
   );
 
   useEffect(() => {
-    void db.anexoA.get(recordId).then((record) => {
-      if (record) form.reset(record.data as AnexoAData);
+    let active = true;
+    void loadRecordWithRemoteFallback("anexoA", recordId).then((record) => {
+      if (active && record) {
+        const data = record.data as AnexoAData;
+        form.reset({
+          ...data,
+          cpf: data.cpf?.trim() || data.cpfIncluido?.trim(),
+          cpfIncluido: undefined,
+        });
+        setRecordFound(true);
+      }
+    }).catch(() => {
+      if (active) setMessage("Não foi possível carregar o relatório salvo neste aparelho.");
+    }).finally(() => {
+      if (active) setRecordLoaded(true);
     });
+    return () => { active = false; };
   }, [recordId, form]);
 
   useEffect(() => {
+    if (!recordLoaded) return;
     const subscription = form.watch((data) => {
       autosave.schedule({
         ...data,
-        completionStatus: data.completionStatus ?? "draft",
+        completionStatus: "draft",
       } as AnexoAData);
     });
     return () => subscription.unsubscribe();
-  }, [autosave, form]);
+  }, [autosave, form, recordLoaded]);
 
   async function complete() {
     const data = form.getValues();
-    const missing = impactFields.filter(
-      ([key]) => !data.impacto?.[key as keyof AnexoAData["impacto"]],
-    );
-    if (missing.length) {
-      setMessage(`Preencha os 11 parametros: faltam ${missing.length}.`);
-      setSection(2);
-      return;
-    }
-    if (!cpfValido(data.cpf) || !cpfValido(data.cpfIncluido)) {
-      setMessage("CPF invalido. Verifique os numeros informados.");
-      setSection(0);
-      return;
-    }
     if (!(await form.trigger())) {
       setMessage("Existem campos com formato invalido.");
-      return;
+      return false;
     }
-    const completed = { ...data, completionStatus: "completed" as const };
-    await autosave.save(completed);
+    const issues = getAnexoACompletionIssues(data);
+    if (issues.length) {
+      setMessage(describeCompletionIssues(issues));
+      setSection(issues[0].section);
+      return false;
+    }
+    const completed = {
+      ...data,
+      cpf: data.cpf?.trim() || data.cpfIncluido?.trim(),
+      cpfIncluido: undefined,
+      completionStatus: "completed" as const,
+    };
+    if (!(await autosave.save(completed))) {
+      setMessage("Falha ao salvar o formulário. Tente novamente.");
+      return false;
+    }
     setMessage("Formulario concluido e salvo neste aparelho.");
+    return true;
   }
 
   const sections = [
@@ -148,6 +169,8 @@ export function AnexoAForm() {
     "Solo e entorno",
     "Croqui",
   ];
+  if (!recordLoaded) return <LoadingIndicator label="Carregando relatório salvo..." className="mx-auto w-full max-w-5xl px-4 py-8" />;
+  if (requestedRecord && !recordFound) return <main className="mx-auto w-full max-w-5xl px-4 py-8"><h1 className="text-lg font-bold text-slate-900">Relatório não encontrado</h1><p className="mt-2 text-sm text-slate-600">Não foi possível carregar os dados deste Anexo A no aparelho ou no Supabase.</p><Link href="/records" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-teal-700 px-4 font-bold text-white">Voltar aos registros</Link></main>;
   return (
     <Form
       title="Diagnóstico da nascente"
@@ -156,6 +179,7 @@ export function AnexoAForm() {
       setSection={setSection}
       saveStatus={autosave.status}
       onComplete={complete}
+      nextHref="/forms/anexo-b"
     >
       <Form.Progress />
       <Form.Step index={0}>
@@ -188,7 +212,10 @@ export function AnexoAForm() {
                 {...form.register("email")}
               />
             </Form.Field>
-            <Form.Field label="CPF">
+            <Form.Field
+              label="CPF"
+              hint="Inclua o CPF para futuros cruzamentos de banco de dados."
+            >
               <input
                 className={inputClass}
                 inputMode="numeric"
@@ -501,13 +528,6 @@ export function AnexoAForm() {
                 className={inputClass}
                 rows={4}
                 {...form.register("outrasObservacoes")}
-              />
-            </Form.Field>
-            <Form.Field label="CPF incluido">
-              <input
-                className={inputClass}
-                inputMode="numeric"
-                {...form.register("cpfIncluido")}
               />
             </Form.Field>
           </div>

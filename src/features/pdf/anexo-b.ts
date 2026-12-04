@@ -1,23 +1,21 @@
 import type { AnexoBRecord, Photograph } from "@/domain/types";
 import type { AnexoBData } from "@/features/forms/schemas";
+import {
+  assertRecordComplete,
+  getAnexoBCompletionIssues,
+} from "@/features/forms/completion";
 import { PdfLayout } from "@/features/pdf/layout";
 import { formatLabel } from "@/features/pdf/utils";
 
 export async function generateAnexoB(record: AnexoBRecord, photographs: Photograph[]) {
   const data = record.data as unknown as AnexoBData;
-  const draft = data.completionStatus !== "completed";
+  assertRecordComplete(
+    "Anexo B",
+    data.completionStatus,
+    getAnexoBCompletionIssues(data, photographs.length),
+  );
   const layout = await PdfLayout.create("B", record.id);
-  layout.title("FICHA INDIVIDUAL DA NASCENTE", draft);
-  if (draft) {
-    layout.section("Situacao do documento");
-    const pending: string[] = [];
-    if (!data.nascenteId) pending.push("Identificacao da nascente");
-    if (!data.dataCadastro) pending.push("Data do cadastro");
-    if (!data.localizacao) pending.push("Localizacao");
-    if (!data.descricao) pending.push("Descricao");
-    if (!data.propostasAcoes) pending.push("Proposicao de acoes");
-    layout.field("Pendencias", pending.length ? pending.join(", ") : "Campos ainda nao marcados como concluidos");
-  }
+  layout.title("FICHA INDIVIDUAL DA NASCENTE", false);
   layout.section("Identificacao da nascente degradada");
   layout.fieldGrid([
     ["Identificacao da nascente", data.nascenteId],

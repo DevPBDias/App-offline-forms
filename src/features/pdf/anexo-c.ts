@@ -1,23 +1,21 @@
 import type { AnexoCRecord } from "@/domain/types";
 import type { AnexoCData } from "@/features/forms/schemas";
+import {
+  assertRecordComplete,
+  getAnexoCCompletionIssues,
+} from "@/features/forms/completion";
 import { PdfLayout } from "@/features/pdf/layout";
 import { formatLabel } from "@/features/pdf/utils";
 
 export async function generateAnexoC(record: AnexoCRecord) {
   const data = record.data as unknown as AnexoCData;
-  const draft = data.completionStatus !== "completed";
+  assertRecordComplete(
+    "Anexo C",
+    data.completionStatus,
+    getAnexoCCompletionIssues(data),
+  );
   const layout = await PdfLayout.create("C", record.id);
-  layout.title("AVALIACAO DAS PROPRIEDADES RURAIS", draft);
-  if (draft) {
-    layout.section("Situacao do documento");
-    const pending: string[] = [];
-    if (!data.nomeProdutor) pending.push("Nome do produtor");
-    if (!data.cpfProdutor) pending.push("CPF do produtor");
-    if (!data.nomePropriedade) pending.push("Nome da propriedade");
-    if (!data.municipio) pending.push("Municipio");
-    if (!data.coordenadasSede) pending.push("Coordenadas da sede");
-    layout.field("Pendencias", pending.length ? pending.join(", ") : "Campos ainda nao marcados como concluidos");
-  }
+  layout.title("AVALIACAO DAS PROPRIEDADES RURAIS", false);
 
   layout.section("Identificacao do produtor rural");
   layout.fieldGrid([
@@ -74,7 +72,7 @@ export async function generateAnexoC(record: AnexoCRecord) {
   ]);
   layout.field("Praticas conservacionistas utilizadas", data.praticasConservacionistas);
 
-  layout.section("Informacoes ambientais");
+  layout.section("Informacoes ambientais", 110);
   layout.fieldGrid([
     ["Adubo - tipo", data.aduboTipo],
     ["Adubo - quantidade", data.aduboQuantidade],

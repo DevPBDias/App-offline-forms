@@ -1,38 +1,36 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { anexoCSchema, type AnexoCData } from "@/features/forms/schemas";
+import {
+  describeCompletionIssues,
+  getAnexoCCompletionIssues,
+} from "@/features/forms/completion";
 import { Form, inputClass } from "@/features/forms/components";
 import { useAutosaveRecord } from "@/features/forms/use-autosave-record";
-import { db } from "@/db/schema";
+import { loadRecordWithRemoteFallback } from "@/features/forms/load-record";
+import Link from "next/link";
+import { LoadingIndicator } from "@/components/loading-indicator";
 
-export function validCpf(value:string) {
-  const cpf=value.replace(/\D/g,"");
-  if(!/^\d{11}$/.test(cpf)||/^(\d)\1+$/.test(cpf))return false;
-  let soma=0;
-  for(let i=0;i<9;i++)soma+=Number(cpf[i])*(10-i);
-  let digito=11-(soma%11);
-  if(digito>=10)digito=0;
-  if(digito!==Number(cpf[9]))return false;
-  soma=0;
-  for(let i=0;i<10;i++)soma+=Number(cpf[i])*(11-i);
-  digito=11-(soma%11);
-  if(digito>=10)digito=0;
-  return digito===Number(cpf[10]);
-}
+export { validCpf } from "@/features/forms/cpf";
 
 export function AnexoCForm() {
-  const [recordId] = useState(()=>{
-    if(typeof window!== "undefined"){
-      const id=new URLSearchParams(window.location.search).get("id");
-      if(id)return id;
-    }
-    return crypto.randomUUID();
-  });
+  const searchParams=useSearchParams();
+  const requestedRecordId=searchParams.get("id")||null;
+  return <AnexoCRecordForm key={requestedRecordId??"new"} requestedRecordId={requestedRecordId}/>;
+}
+
+function AnexoCRecordForm({requestedRecordId}:{requestedRecordId:string|null}) {
+  const [newRecordId]=useState(()=>crypto.randomUUID());
+  const recordId=requestedRecordId??newRecordId;
   const [section,setSection]=useState(0);
   const [message,setMessage]=useState("");
+  const [recordLoaded,setRecordLoaded]=useState(false);
+  const [recordFound,setRecordFound]=useState(false);
+  const requestedRecord=Boolean(requestedRecordId);
   const form=useForm<AnexoCData>({
     resolver:zodResolver(anexoCSchema),
     defaultValues:{
@@ -49,33 +47,43 @@ export function AnexoCForm() {
   const autosave=useAutosaveRecord("anexoC",{...watched,completionStatus:"draft"} as AnexoCData,()=>recordId);
 
   useEffect(()=>{
-    void db.anexoC.get(recordId).then((record)=>{if(record)form.reset(record.data as AnexoCData)});
+    let active = true;
+    void loadRecordWithRemoteFallback("anexoC", recordId).then((record)=>{if(active && record){form.reset(record.data as AnexoCData);setRecordFound(true)}}).catch(()=>{
+      if(active)setMessage("Não foi possível carregar o relatório salvo neste aparelho.");
+    }).finally(()=>{if(active)setRecordLoaded(true)});
+    return()=>{active=false};
   },[recordId,form]);
   useEffect(()=>{
-    const subscription=form.watch((data)=>autosave.schedule({...data,completionStatus:data.completionStatus??"draft"} as AnexoCData));
+    if(!recordLoaded)return;
+    const subscription=form.watch((data)=>autosave.schedule({...data,completionStatus:"draft"} as AnexoCData));
     return()=>subscription.unsubscribe();
-  },[autosave,form]);
+  },[autosave,form,recordLoaded]);
 
   async function complete(){
-    const cpfProdutor=form.getValues("cpfProdutor");
-    const cpfProprietario=form.getValues("cpfProprietario");
-    if ((cpfProdutor && !validCpf(cpfProdutor)) || (cpfProprietario && !validCpf(cpfProprietario))) {
-      setMessage("CPF invalido. Verifique os numeros informados.");
-      setSection(0);
-      return;
-    }
     if(!(await form.trigger())){
       setMessage("Existem campos com formato invalido.");
-      return;
+      return false;
+    }
+    const issues=getAnexoCCompletionIssues(form.getValues());
+    if(issues.length){
+      setMessage(describeCompletionIssues(issues));
+      setSection(issues[0].section);
+      return false;
     }
     const data={...form.getValues(),completionStatus:"completed" as const};
-    await autosave.save(data);
+    if (!(await autosave.save(data))) {
+      setMessage("Falha ao salvar o formulário. Tente novamente.");
+      return false;
+    }
     setMessage("Formulario concluido e salvo neste aparelho.");
+    return true;
   }
 
   const sections=["Produtor","Imovel","Culturas e animais","Atividades","Solo e irrigacao"];
+  if(!recordLoaded)return <LoadingIndicator label="Carregando relatório salvo..." className="mx-auto w-full max-w-5xl px-4 py-8" />;
+  if(requestedRecord&&!recordFound)return <main className="mx-auto w-full max-w-5xl px-4 py-8"><h1 className="text-lg font-bold text-slate-900">Relatório não encontrado</h1><p className="mt-2 text-sm text-slate-600">Não foi possível carregar os dados deste Anexo C no aparelho ou no Supabase.</p><Link href="/records" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-teal-700 px-4 font-bold text-white">Voltar aos registros</Link></main>;
   return (
-    <Form title="Avaliação da propriedade rural" section={section} sections={sections} setSection={setSection} saveStatus={autosave.status} onComplete={complete}>
+    <Form title="Avaliação da propriedade rural" section={section} sections={sections} setSection={setSection} saveStatus={autosave.status} onComplete={complete} nextHref="/">
         <Form.Progress />
         <Form.Step index={0}>
           <Form.Section title="Identificacao do produtor rural">

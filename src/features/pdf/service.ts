@@ -59,7 +59,7 @@ export async function exportPdf(pdfDocument: PDFDocument, filename: string) {
   };
   if (typeof shareNavigator.share === "function" && (!shareNavigator.canShare || shareNavigator.canShare({ files: [file] }))) {
     try {
-      await shareNavigator.share({ title: filename, text: "Documento gerado pelo SIGA", files: [file] });
+      await shareNavigator.share({ title: filename, text: "Relatório gerado pelo SIGA", files: [file] });
       return;
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;

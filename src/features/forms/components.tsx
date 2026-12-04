@@ -1,7 +1,9 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { LoadingSpinner } from "@/components/loading-indicator";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -9,7 +11,7 @@ type FormContextValue = {
   section: number;
   sections: string[];
   setSection: (section: number) => void;
-  onComplete: () => void;
+  onComplete: () => Promise<boolean>;
 };
 
 const FormContext = createContext<FormContextValue | null>(null);
@@ -28,6 +30,7 @@ function Root({
   setSection,
   saveStatus,
   onComplete,
+  nextHref,
   children,
 }: {
   title: string;
@@ -35,19 +38,39 @@ function Root({
   sections: string[];
   setSection: (section: number) => void;
   saveStatus: SaveState;
-  onComplete: () => void;
+  onComplete: () => Promise<boolean>;
+  nextHref: string;
   children: ReactNode;
 }) {
+  const [completed, setCompleted] = useState(false);
   return (
-    <FormContext.Provider value={{ section, sections, setSection, onComplete }}>
+    <FormContext.Provider value={{ section, sections, setSection, onComplete: async () => {
+      const saved = await onComplete();
+      if (saved) setCompleted(true);
+      return saved;
+    } }}>
       <main className="mx-auto min-w-0 w-full max-w-5xl overflow-x-clip px-4 pb-32 sm:px-6">
-        <PageHeader title={title} />
+        <PageHeader title={title}>
+          <SaveStatus status={saveStatus} />
+        </PageHeader>
         <form
           className="mt-5 grid min-w-0 w-full gap-4"
           onSubmit={(event) => event.preventDefault()}
         >
           {children}
         </form>
+        {completed ? (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" role="presentation">
+            <section role="dialog" aria-modal="true" aria-labelledby="completion-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+              <h2 id="completion-title" className="text-xl font-bold text-slate-950">Formulário concluído</h2>
+              <p className="mt-2 text-sm text-slate-600">O registro foi salvo neste aparelho. Para onde deseja seguir?</p>
+              <div className="mt-6 grid gap-3 sm:grid-cols-2">
+                <Link href={nextHref} className="inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-4 text-center text-sm font-bold text-white hover:bg-teal-800">Próximo formulário</Link>
+                <Link href="/" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-teal-200 px-4 text-center text-sm font-bold text-teal-800 hover:bg-teal-50">Página inicial</Link>
+              </div>
+            </section>
+          </div>
+        ) : null}
       </main>
     </FormContext.Provider>
   );
@@ -226,7 +249,18 @@ function Feedback({ message }: { message: string }) {
 
 function Actions() {
   const { section, sections, setSection, onComplete } = useFormLayout();
+  const [completing, setCompleting] = useState(false);
   const isLastSection = section === sections.length - 1;
+  async function complete() {
+    if (completing) return;
+    setCompleting(true);
+    try {
+      await onComplete();
+    } finally {
+      setCompleting(false);
+    }
+  }
+
   return (
     <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 grid grid-cols-2 gap-3 rounded-2xl border border-teal-100 bg-white/95 p-3 shadow-lg backdrop-blur sm:p-4">
       <button
@@ -239,14 +273,15 @@ function Actions() {
       </button>
       <button
         type="button"
-        onClick={() =>
-          isLastSection
-            ? onComplete()
-            : setSection(Math.min(sections.length - 1, section + 1))
-        }
-        className="min-h-12 rounded-xl bg-teal-700 px-4 font-bold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+        disabled={completing}
+        aria-busy={completing}
+        onClick={() => {
+          if (!isLastSection) setSection(Math.min(sections.length - 1, section + 1));
+          else void complete();
+        }}
+        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 font-bold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
       >
-        {isLastSection ? "Concluir" : "Próxima etapa"}
+        {completing ? <><LoadingSpinner size="small" tone="inverse" />Salvando...</> : isLastSection ? "Concluir" : "Próxima etapa"}
       </button>
     </div>
   );
@@ -263,9 +298,10 @@ function SaveStatus({ status }: { status: SaveState }) {
           : "Alterações locais";
   return (
     <output
-      className="max-w-36 rounded-full bg-white/15 px-3 py-1 text-center text-xs font-semibold text-white sm:max-w-none"
+      className="inline-flex max-w-36 items-center justify-center gap-2 rounded-full bg-white/15 px-3 py-1 text-center text-xs font-semibold text-white sm:max-w-none"
       aria-live="polite"
     >
+      {status === "saving" ? <LoadingSpinner size="small" tone="inverse" /> : null}
       {text}
     </output>
   );

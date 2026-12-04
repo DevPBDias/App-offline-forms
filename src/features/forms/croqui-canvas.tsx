@@ -17,14 +17,20 @@ export function CroquiCanvas({
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    let active = true;
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     if (value) {
       const image = new Image();
-      image.onload = () => ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      image.onload = () => {
+        if (active) ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      };
       image.src = value;
     }
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [value]);
 
   const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;

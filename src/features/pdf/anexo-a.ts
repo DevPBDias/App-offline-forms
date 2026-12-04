@@ -1,5 +1,9 @@
 import type { AnexoARecord } from "@/domain/types";
 import type { AnexoAData } from "@/features/forms/schemas";
+import {
+  assertRecordComplete,
+  getAnexoACompletionIssues,
+} from "@/features/forms/completion";
 import { PdfLayout } from "@/features/pdf/layout";
 import { classifyMacroscopicImpact, formatLabel } from "@/features/pdf/utils";
 
@@ -17,9 +21,16 @@ const labels = {
 
 export async function generateAnexoA(record: AnexoARecord) {
   const data = record.data as unknown as AnexoAData;
-  const draft = data.completionStatus !== "completed";
+  assertRecordComplete(
+    "Anexo A",
+    data.completionStatus,
+    getAnexoACompletionIssues(data),
+  );
   const layout = await PdfLayout.create("A", record.id);
-  layout.title("FORMULARIO PARA CARACTERIZACAO E DIAGNOSTICO DAS NASCENTES", draft);
+  layout.title(
+    "FORMULÁRIO PARA CARACTERIZAÇÃO E DIAGNÓSTICO DAS NASCENTES IDENTIFICADAS",
+    false,
+  );
 
   layout.section("Identificacao");
   layout.fieldGrid([
@@ -27,7 +38,7 @@ export async function generateAnexoA(record: AnexoARecord) {
     ["Nome do proprietario da area", data.ownerName],
     ["Telefone para contato", data.phone],
     ["E-mail", data.email],
-    ["CPF", data.cpf],
+    ["CPF", data.cpf || data.cpfIncluido],
     ["Bacia hidrografica", data.watershed],
     ["Sub-bacia hidrografica", data.subWatershed],
     ["Microbacia", data.microWatershed],
@@ -57,13 +68,6 @@ export async function generateAnexoA(record: AnexoARecord) {
     ["Esgoto", "esgoto"], ["Vegetacao", "vegetacao"], ["Usos", "usos"], ["Acesso", "acesso"],
     ["Equipamentos urbanos e outras fontes de poluicao", "equipamentosUrbanos"],
   ];
-  if (draft) {
-    layout.section("Situacao do documento");
-    const missingImpact = names.filter(([, key]) => !data.impacto?.[key]);
-    layout.field("Pendencias", missingImpact.length
-      ? `Parametros nao informados: ${missingImpact.map(([name]) => name).join(", ")}`
-      : "Campos ainda nao marcados como concluidos");
-  }
   const result = classifyMacroscopicImpact(data.impacto ?? {});
   layout.table(["Parametro", "Pontuacao"], names.map(([name, key]) => [name, data.impacto?.[key] ? `${data.impacto[key]} ponto(s)` : "Nao informado"]));
   if (result) {
@@ -92,8 +96,6 @@ export async function generateAnexoA(record: AnexoARecord) {
   layout.field("Distancia da nascente (km)", data.distanciaNascenteKm);
   layout.field("Descricao do uso da terra", data.descricaoUsoTerra);
   layout.field("Outras observacoes", data.outrasObservacoes);
-  layout.field("CPF incluido", data.cpfIncluido);
-
   if (data.croqui?.startsWith("data:image/png")) {
     layout.section("Croqui da nascente e da area no entorno");
     const bytes = Uint8Array.from(atob(data.croqui.split(",")[1]), (character) => character.charCodeAt(0));

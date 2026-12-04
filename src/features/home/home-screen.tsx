@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { db } from "@/db/schema";
+import { getLocalRecords } from "@/db/local-store";
 import { useAuth } from "@/features/auth/auth-provider";
 import { Home, type RecentDraft } from "@/features/home/components";
 import type { RecordItem } from "@/features/records/components";
@@ -26,19 +26,20 @@ function HomeScreen() {
   const user = auth.status === "authenticated" ? auth.user : null;
   const userMetadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const firstName = firstNameFor(user?.email, userMetadata);
+  const ownerId = user?.id ?? "offline-user";
 
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(() => {
       void Promise.all([
-        db.anexoA.filter((record) => !record.deletedAt).toArray(),
-        db.anexoB.filter((record) => !record.deletedAt).toArray(),
-        db.anexoC.filter((record) => !record.deletedAt).toArray(),
+        getLocalRecords<import("@/domain/types").AnexoARecord>("anexoA"),
+        getLocalRecords<import("@/domain/types").AnexoBRecord>("anexoB"),
+        getLocalRecords<import("@/domain/types").AnexoCRecord>("anexoC"),
       ]).then(([a, b, c]) => {
         const all: RecordItem[] = [
-          ...a.map((record) => ({ id: record.id, type: "Anexo A" as const, table: "anexoA" as const, record })),
-          ...b.map((record) => ({ id: record.id, type: "Anexo B" as const, table: "anexoB" as const, record })),
-          ...c.map((record) => ({ id: record.id, type: "Anexo C" as const, table: "anexoC" as const, record })),
+          ...a.filter((record) => !record.deletedAt && record.ownerId === ownerId).map((record) => ({ id: record.id, type: "Anexo A" as const, table: "anexoA" as const, record })),
+          ...b.filter((record) => !record.deletedAt && record.ownerId === ownerId).map((record) => ({ id: record.id, type: "Anexo B" as const, table: "anexoB" as const, record })),
+          ...c.filter((record) => !record.deletedAt && record.ownerId === ownerId).map((record) => ({ id: record.id, type: "Anexo C" as const, table: "anexoC" as const, record })),
         ];
         const recent = all
           .filter((item) => (item.record.data as Record<string, unknown>).completionStatus !== "completed")
@@ -63,7 +64,7 @@ function HomeScreen() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [ownerId]);
 
   const value = useMemo(() => ({
     firstName,

@@ -4,43 +4,39 @@ import { createContext, useContext, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowDownToLine,
-  Check,
   FileText,
-  MoreHorizontal,
   Search,
   X,
 } from "lucide-react";
 import type { AnexoARecord, AnexoBRecord, AnexoCRecord } from "@/domain/types";
-import type { PdfAnnex } from "@/features/pdf/types";
+import { LoadingSpinner } from "@/components/loading-indicator";
 
 export type RecordItem = {
   id: string;
   type: "Anexo A" | "Anexo B" | "Anexo C";
   table: "anexoA" | "anexoB" | "anexoC";
   record: AnexoARecord | AnexoBRecord | AnexoCRecord;
+  authorEmail?: string | null;
+  isRemote?: boolean;
 };
 
 export type RecordStatusFilter = "all" | "draft" | "completed";
 
 type RecordsContextValue = {
   items: RecordItem[];
-  selected: Set<string>;
-  selectedAnnexes: Set<PdfAnnex>;
   search: string;
   status: RecordStatusFilter;
   sort: "recent" | "oldest";
   generating: boolean;
+  isAdmin: boolean;
+  openingRecordId: string | null;
   onSearchChange: (value: string) => void;
   onStatusChange: (value: RecordStatusFilter) => void;
   onSortChange: (value: "recent" | "oldest") => void;
-  onToggleSelected: (id: string) => void;
-  onToggleAnnex: (annex: PdfAnnex) => void;
-  onClearSelection: () => void;
-  onSelectAll: () => void;
-  onGenerateCombined: () => void;
   formatDate: (value: string) => string;
   getStatusLabel: (item: RecordItem) => string;
   onGenerateOne: (item: RecordItem) => void;
+  onOpen: (item: RecordItem) => void;
   onRemove: (item: RecordItem) => void;
 };
 
@@ -156,47 +152,32 @@ function List({ children }: { children: (item: RecordItem) => ReactNode }) {
 
 function Card({ item }: { item: RecordItem }) {
   const {
-    selected,
-    onToggleSelected,
     generating,
+    isAdmin,
+    openingRecordId,
     formatDate,
     getStatusLabel,
     onGenerateOne,
+    onOpen,
     onRemove,
   } = useRecords();
   const completed =
     (item.record.data as Record<string, unknown>).completionStatus ===
     "completed";
   const href = `/forms/${item.table === "anexoA" ? "anexo-a" : item.table === "anexoB" ? "anexo-b" : "anexo-c"}?id=${item.id}`;
+  const opening = openingRecordId === item.id;
 
   return (
     <article className="grid gap-3 rounded-2xl border border-teal-100 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-4">
-      <label className="flex min-h-10 items-center gap-3 text-sm font-medium text-slate-600 sm:justify-center">
-        <input
-          type="checkbox"
-          checked={selected.has(item.id)}
-          onChange={() => onToggleSelected(item.id)}
-          aria-label={`Selecionar ${item.type}`}
-          className="size-5 accent-teal-700"
-        />
-        <span className="sm:sr-only">Selecionar para exportação</span>
+      <div className="flex min-h-10 items-center">
         <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
           {item.type}
         </span>
-      </label>
+      </div>
 
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={href}
-            className="text-base font-bold text-slate-900 decoration-teal-600 underline-offset-4 hover:text-teal-800 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700"
-          >
-            {item.type === "Anexo A"
-              ? "Diagnóstico de nascente"
-              : item.type === "Anexo B"
-                ? "Perfil ambiental"
-                : "Propriedade rural"}
-          </Link>
+          {item.isRemote ? <button type="button" disabled={opening} onClick={() => onOpen(item)} className="inline-flex items-center gap-2 text-left text-base font-bold text-slate-900 underline-offset-4 hover:text-teal-800 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-60">{opening ? <LoadingSpinner size="small" /> : null}{item.type === "Anexo A" ? "Diagnóstico de nascente" : item.type === "Anexo B" ? "Perfil ambiental" : "Propriedade rural"}</button> : <Link href={href} className="text-base font-bold text-slate-900 decoration-teal-600 underline-offset-4 hover:text-teal-800 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700">{item.type === "Anexo A" ? "Diagnóstico de nascente" : item.type === "Anexo B" ? "Perfil ambiental" : "Propriedade rural"}</Link>}
           <span
             className={`rounded-full px-2.5 py-1 text-xs font-bold ${completed ? "bg-teal-100 text-teal-900" : "bg-teal-50 text-teal-800"}`}
           >
@@ -205,6 +186,8 @@ function Card({ item }: { item: RecordItem }) {
         </div>
         <p className="mt-1 text-sm text-slate-600">
           Atualizado em {formatDate(item.record.updatedAt)}
+          {item.authorEmail ? <><span className="mx-2 text-teal-300" aria-hidden="true">·</span>Criado por {item.authorEmail}</> : null}
+          {item.isRemote ? <><span className="mx-2 text-teal-300" aria-hidden="true">·</span>Criado em {formatDate(item.record.createdAt)}</> : null}
           <span className="mx-2 text-teal-300" aria-hidden="true">
             ·
           </span>
@@ -212,30 +195,22 @@ function Card({ item }: { item: RecordItem }) {
         </p>
       </div>
 
-      <div className="flex items-center justify-end gap-2 border-t border-teal-50 pt-3 sm:border-0 sm:pt-0">
-        <Link
-          href={href}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-        >
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-teal-50 pt-3 sm:border-0 sm:pt-0">
+        {item.isRemote ? <button type="button" disabled={opening} onClick={() => onOpen(item)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60">{opening ? <><LoadingSpinner size="small" tone="inverse" />Carregando...</> : <><FileText size={17} aria-hidden="true" />Editar / ver</>}</button> : <Link href={href} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">
           <FileText size={17} aria-hidden="true" />
-          Abrir
-        </Link>
-        <details className="group relative">
-          <summary
-            className="flex min-h-10 min-w-11 cursor-pointer list-none items-center justify-center rounded-xl border border-teal-200 text-teal-800 transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
-            aria-label={`Mais ações para ${item.type}`}
-          >
-            <MoreHorizontal size={20} aria-hidden="true" />
-          </summary>
-          <div className="absolute right-0 top-full z-10 mt-2 grid min-w-44 gap-1 rounded-xl border border-teal-100 bg-white p-2 shadow-lg">
-            <button
-              type="button"
-              disabled={generating}
-              onClick={() => onGenerateOne(item)}
-              className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50"
-            >
-              <ArrowDownToLine size={17} aria-hidden="true" /> Gerar PDF
-            </button>
+          Editar / ver
+        </Link>}
+        <button
+          type="button"
+          disabled={generating || !completed}
+          title={completed ? undefined : "Conclua o formulário para gerar o PDF."}
+          onClick={() => onGenerateOne(item)}
+          className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50"
+        >
+          <ArrowDownToLine size={17} aria-hidden="true" />
+          {completed ? "Gerar PDF" : "Conclua para gerar PDF"}
+        </button>
+        {isAdmin ? <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => onRemove(item)}
@@ -243,73 +218,9 @@ function Card({ item }: { item: RecordItem }) {
             >
               <X size={17} aria-hidden="true" /> Excluir registro
             </button>
-          </div>
-        </details>
+        </div> : null}
       </div>
     </article>
-  );
-}
-
-function SelectionBar() {
-  const {
-    items,
-    selected,
-    selectedAnnexes,
-    generating,
-    onToggleAnnex,
-    onClearSelection,
-    onSelectAll,
-    onGenerateCombined,
-  } = useRecords();
-  if (selected.size === 0) return null;
-
-  return (
-    <aside
-      className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-5xl rounded-2xl border border-teal-200 bg-white p-3 shadow-xl sm:inset-x-6 sm:p-4"
-      aria-label="Exportar registros selecionados"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-sm font-bold text-teal-900">
-          <span className="grid size-7 place-items-center rounded-full bg-teal-100">
-            <Check size={16} aria-hidden="true" />
-          </span>
-          {selected.size} selecionado{selected.size === 1 ? "" : "s"}
-          <button
-            type="button"
-            onClick={
-              selected.size === items.length ? onClearSelection : onSelectAll
-            }
-            className="ml-1 text-xs font-semibold text-teal-700 underline underline-offset-2"
-          >
-            {selected.size === items.length ? "Limpar" : "Selecionar todos"}
-          </button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {(["A", "B", "C"] as PdfAnnex[]).map((annex) => (
-            <label
-              key={annex}
-              className="flex min-h-9 items-center gap-1.5 rounded-lg border border-teal-100 px-2 text-xs font-semibold text-slate-700 has-[:checked]:border-teal-500 has-[:checked]:bg-teal-50"
-            >
-              <input
-                type="checkbox"
-                checked={selectedAnnexes.has(annex)}
-                onChange={() => onToggleAnnex(annex)}
-              />
-              Anexo {annex}
-            </label>
-          ))}
-          <button
-            type="button"
-            disabled={generating}
-            onClick={onGenerateCombined}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-teal-700 px-3 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-50"
-          >
-            <ArrowDownToLine size={17} aria-hidden="true" />
-            {generating ? "Gerando..." : "Gerar PDF"}
-          </button>
-        </div>
-      </div>
-    </aside>
   );
 }
 
@@ -344,6 +255,5 @@ export const Records = Object.assign(Root, {
   Count,
   List,
   Card,
-  SelectionBar,
   Empty,
 });

@@ -1,13 +1,16 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import type { User } from "@supabase/supabase-js";
 import { Info, Mail, ShieldCheck, UserRound } from "lucide-react";
 import { ConnectionIndicator } from "@/components/connection-indicator";
 import { LogoutButton } from "@/features/auth/logout-button";
+import type { AuthPrincipal } from "@/features/auth/auth-provider";
 import packageInfo from "../../../package.json";
 
-type ProfileContextValue = { user: User };
+type ProfileContextValue = {
+  user: AuthPrincipal;
+  mode: "online" | "offline";
+};
 const ProfileContext = createContext<ProfileContextValue | null>(null);
 
 function useProfile() {
@@ -17,9 +20,17 @@ function useProfile() {
   return value;
 }
 
-function Root({ user, children }: { user: User; children: ReactNode }) {
+function Root({
+  user,
+  mode,
+  children,
+}: {
+  user: AuthPrincipal;
+  mode: "online" | "offline";
+  children: ReactNode;
+}) {
   return (
-    <ProfileContext.Provider value={{ user }}>
+    <ProfileContext.Provider value={{ user, mode }}>
       {children}
     </ProfileContext.Provider>
   );
@@ -68,6 +79,7 @@ function Identity() {
 }
 
 function Connection() {
+  const { mode } = useProfile();
   return (
     <section
       className="rounded-2xl border border-teal-100 bg-white p-5 shadow-sm sm:p-6"
@@ -86,11 +98,12 @@ function Connection() {
               >
                 Conta e conexão
               </h2>
-              <ConnectionIndicator />
+              {mode === "online" ? <ConnectionIndicator /> : <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">Offline</span>}
             </div>
             <p className="mt-1 text-sm leading-5 text-slate-600">
-              Sua sessão está ativa. Os registros podem ser preenchidos offline
-              e sincronizados quando houver conexão.
+              {mode === "online"
+                ? "Sessão Supabase ativa. Os registros podem ser preenchidos offline e sincronizados quando houver conexão."
+                : "Acesso local pelo PIN. Os dados ficam neste aparelho e só serão sincronizados depois de entrar online novamente."}
             </p>
           </div>
         </div>

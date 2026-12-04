@@ -1,4 +1,11 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import {
+  PDFDocument,
+  StandardFonts,
+  rgb,
+  type PDFFont,
+  type PDFImage,
+  type PDFPage,
+} from "pdf-lib";
 
 export const A4 = { width: 595.28, height: 841.89 };
 export const margin = 40;
@@ -11,13 +18,22 @@ export class PdfLayout {
   y: number;
   annex: string;
   recordId: string;
+  private readonly logos: { pillars: PDFImage; government: PDFImage };
 
-  private constructor(pdf: PDFDocument, bold: PDFFont, regular: PDFFont, annex: string, recordId: string) {
+  private constructor(
+    pdf: PDFDocument,
+    bold: PDFFont,
+    regular: PDFFont,
+    annex: string,
+    recordId: string,
+    logos: { pillars: PDFImage; government: PDFImage },
+  ) {
     this.pdf = pdf;
     this.bold = bold;
     this.regular = regular;
     this.annex = annex;
     this.recordId = recordId;
+    this.logos = logos;
     this.page = pdf.addPage([A4.width, A4.height]);
     this.y = A4.height - margin;
   }
@@ -26,7 +42,22 @@ export class PdfLayout {
     const pdf = await PDFDocument.create();
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
     const regular = await pdf.embedFont(StandardFonts.Helvetica);
-    return new PdfLayout(pdf, bold, regular, annex, recordId);
+    const [pillarsResponse, governmentResponse] = await Promise.all([
+      fetch("/reports%20logo/logo_pilares_piaui.png"),
+      fetch("/reports%20logo/logo_gov_piaui.png"),
+    ]);
+    if (!pillarsResponse.ok || !governmentResponse.ok) {
+      throw new Error("Não foi possível carregar as logos locais para o PDF.");
+    }
+    const [pillarsBytes, governmentBytes] = await Promise.all([
+      pillarsResponse.arrayBuffer(),
+      governmentResponse.arrayBuffer(),
+    ]);
+    const logos = {
+      pillars: await pdf.embedPng(new Uint8Array(pillarsBytes)),
+      government: await pdf.embedPng(new Uint8Array(governmentBytes)),
+    };
+    return new PdfLayout(pdf, bold, regular, annex, recordId, logos);
   }
 
   ensure(height: number) {
@@ -38,6 +69,49 @@ export class PdfLayout {
   }
 
   drawHeader() {
+    if (this.pdf.getPageCount() === 1) {
+      const logoHeight = 56;
+      const gap = 4;
+      const pillarsWidth =
+        this.logos.pillars.width * (logoHeight / this.logos.pillars.height);
+      const governmentWidth =
+        this.logos.government.width *
+        (logoHeight / this.logos.government.height);
+      const totalWidth = pillarsWidth + gap + governmentWidth;
+      const startX = (A4.width - totalWidth) / 2;
+      const logoY = A4.height - 10 - logoHeight;
+      this.page.drawImage(this.logos.pillars, {
+        x: startX,
+        y: logoY,
+        width: pillarsWidth,
+        height: logoHeight,
+      });
+      this.page.drawImage(this.logos.government, {
+        x: startX + pillarsWidth + gap,
+        y: logoY,
+        width: governmentWidth,
+        height: logoHeight,
+      });
+      const annexLabel = `ANEXO ${this.annex}`;
+      const annexWidth = this.bold.widthOfTextAtSize(annexLabel, 10);
+      this.page.drawText(annexLabel, {
+        x: (A4.width - annexWidth) / 2,
+        y: A4.height - 78,
+        size: 10,
+        font: this.bold,
+        color: rgb(0.08, 0.45, 0.42),
+      });
+      this.page.drawText(`Registro ${this.recordId.slice(0, 8)}`, {
+        x: A4.width - margin - 105,
+        y: A4.height - 60,
+        size: 7,
+        font: this.regular,
+        color: rgb(0.35, 0.35, 0.35),
+      });
+      this.y = A4.height - 115;
+      return;
+    }
+
     this.page.drawText(`ANEXO ${this.annex}`, {
       x: margin,
       y: this.y,
@@ -56,7 +130,12 @@ export class PdfLayout {
   }
 
   title(text: string, draft = false) {
-    const titleLines = this.wrap(text, 68);
+    const titleLines = this.wrapToWidth(
+      text,
+      A4.width - margin * 2,
+      this.bold,
+      17,
+    );
     this.ensure(titleLines.length * 19 + (draft ? 38 : 24));
     this.drawHeader();
     titleLines.forEach((line, index) => {
@@ -75,16 +154,16 @@ export class PdfLayout {
     }
   }
 
-  section(title: string) {
-    this.ensure(34);
+  section(title: string, minimumSpace = 34) {
+    this.ensure(minimumSpace);
     this.page.drawRectangle({
       x: margin,
-      y: this.y - 16,
+      y: this.y - 24,
       width: A4.width - margin * 2,
       height: 24,
       color: rgb(0.93, 0.96, 0.95),
     });
-    this.page.drawText(title, { x: margin + 8, y: this.y - 9, size: 10, font: this.bold, color: rgb(0.08, 0.30, 0.28) });
+    this.page.drawText(title, { x: margin + 8, y: this.y - 16, size: 10, font: this.bold, color: rgb(0.08, 0.30, 0.28) });
     this.y -= 30;
   }
 
@@ -120,32 +199,54 @@ export class PdfLayout {
 
   table(headers: string[], rows: string[][]) {
     const widths = headers.map(() => (A4.width - margin * 2) / headers.length);
-    this.ensure(32);
+    const headerHeight = this.tableHeaderHeight(headers, widths);
+    const wrappedRows = rows.map((row) =>
+      row.map((value, index) =>
+        this.wrapToWidth(
+          this.display(value),
+          widths[index] - 8,
+          this.regular,
+          8,
+        ),
+      ),
+    );
+    const rowHeights = wrappedRows.map(
+      (row) => Math.max(...row.map((lines) => lines.length), 1) * 10 + 8,
+    );
+    this.ensure(headerHeight + (rowHeights[0] ?? 0));
     this.tableHeader(headers, widths);
-    for (const row of rows) {
-      const wrapped = row.map((value, index) => this.wrap(this.display(value), Math.floor(widths[index] / 5.1)));
-      const height = Math.max(...wrapped.map((lines) => lines.length), 1) * 10 + 8;
-      this.ensure(height);
-      row.forEach((value, column) => {
-        wrapped[column].forEach((line, lineIndex) => {
-          this.page.drawText(line, {
-            x: margin + widths.slice(0, column).reduce((sum, width) => sum + width, 0) + 4,
-            y: this.y - lineIndex * 10,
-            size: 8,
-            font: this.regular,
-          });
-        });
-      });
+    wrappedRows.forEach((row, rowIndex) => {
+      const height = rowHeights[rowIndex];
+      if (this.y - height < margin + 26) {
+        this.addFooter();
+        this.page = this.pdf.addPage([A4.width, A4.height]);
+        this.y = A4.height - margin - 24;
+        this.drawHeader();
+        this.tableHeader(headers, widths);
+      }
+
+      const rowTop = this.y;
       this.page.drawRectangle({
         x: margin,
-        y: this.y - height + 4,
+        y: rowTop - height,
         width: A4.width - margin * 2,
         height,
         borderColor: rgb(0.75, 0.75, 0.75),
         borderWidth: 0.5,
       });
+      row.forEach((lines, column) => {
+        lines.forEach((line, lineIndex) => {
+          this.page.drawText(line, {
+            x: margin + widths.slice(0, column).reduce((sum, width) => sum + width, 0) + 4,
+            y: rowTop - 12 - lineIndex * 10,
+            size: 8,
+            font: this.regular,
+          });
+        });
+      });
       this.y -= height;
-    }
+    });
+    this.y -= 12;
   }
 
     async image(bytes: Uint8Array, caption: string, mimeType: string) {
@@ -170,7 +271,7 @@ export class PdfLayout {
 
   private tableHeader(headers: string[], widths: number[]) {
     const wrappedHeaders = headers.map((header, index) =>
-      this.wrap(header, Math.max(8, Math.floor(widths[index] / 5))),
+      this.wrapToWidth(header, widths[index] - 8, this.bold, 8),
     );
     const height = Math.max(22, Math.max(...wrappedHeaders.map((lines) => lines.length)) * 10 + 12);
     this.page.drawRectangle({
@@ -192,6 +293,16 @@ export class PdfLayout {
       });
     });
     this.y -= height;
+  }
+
+  private tableHeaderHeight(headers: string[], widths: number[]) {
+    const wrappedHeaders = headers.map((header, index) =>
+      this.wrapToWidth(header, widths[index] - 8, this.bold, 8),
+    );
+    return Math.max(
+      22,
+      Math.max(...wrappedHeaders.map((lines) => lines.length)) * 10 + 12,
+    );
   }
 
   finish() {
@@ -221,6 +332,46 @@ export class PdfLayout {
         line = candidate;
       }
     }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  private wrapToWidth(
+    text: string,
+    maxWidth: number,
+    font: PDFFont,
+    fontSize: number,
+  ) {
+    const lines: string[] = [];
+    let line = "";
+
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
+        line = candidate;
+        continue;
+      }
+
+      if (line) {
+        lines.push(line);
+        line = "";
+      }
+
+      let chunk = "";
+      for (const character of Array.from(word)) {
+        if (
+          chunk &&
+          font.widthOfTextAtSize(`${chunk}${character}`, fontSize) > maxWidth
+        ) {
+          lines.push(chunk);
+          chunk = character;
+        } else {
+          chunk += character;
+        }
+      }
+      line = chunk;
+    }
+
     if (line) lines.push(line);
     return lines;
   }

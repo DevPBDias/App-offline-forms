@@ -10,6 +10,7 @@ import {
   Sprout,
 } from "lucide-react";
 import { ConnectionIndicator } from "@/components/connection-indicator";
+import { LoadingIndicator } from "@/components/loading-indicator";
 
 export type RecentDraft = {
   id: string;
@@ -180,9 +181,10 @@ function RecentDrafts() {
         }
       />
       {loadingDrafts ? (
-        <p className="mt-3 text-sm text-slate-600" role="status">
-          Buscando rascunhos salvos neste aparelho...
-        </p>
+        <LoadingIndicator
+          label="Buscando rascunhos salvos neste aparelho..."
+          className="mt-3"
+        />
       ) : (
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           {drafts.map((draft) => (

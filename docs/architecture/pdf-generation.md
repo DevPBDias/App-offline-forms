@@ -17,11 +17,12 @@ A geracao de PDFs ocorre no navegador com `pdf-lib`. Os dados sao recuperados da
 - Registros concluidos geram documentos finais.
 - Registros incompletos nao geram PDF. A regra e validada no formulario e novamente no gerador.
 - Editar um registro concluido o devolve ao estado de rascunho; e preciso conclui-lo novamente antes de exportar.
-- Campos sem valor aparecem como `Nao informado`.
+- Campos sem valor aparecem como `Não informado`.
 - Fotos sao embarcadas diretamente dos Blobs persistidos no IndexedDB, em proporcao original.
 - O Anexo B exige pelo menos uma foto ainda ativa no aparelho; uma foto com exclusao enfileirada nao conta.
 - Fotos grandes podem ser reduzidas em navegador antes da incorporacao.
 - PDFs combinados seguem a ordem Anexo A, Anexo B e Anexo C.
+- O Anexo A preserva a ordem e os campos do TDR, usa o estilo preto do Anexo C e pagina automaticamente; as respostas do indice e o croqui sao incorporados ao documento.
 - O Anexo C segue a ordem e os campos do modelo oficial, com cabecalhos e valores em preto e hierarquia tipografica consistente com o Anexo B. A quantidade de paginas varia conforme o conteudo; a paginacao automatica evita cortes e sobreposicoes.
 
 A aplicacao nao envia dados para APIs externas durante a composicao.

@@ -24,7 +24,7 @@ const labels = {
     drenada: "Drenada",
     drenada_confinada: "Drenada confinada",
     aterada: "Aterrada",
-    outra: "Outra",
+    outra: "Outra categoria",
   },
   geomorfologia: {
     canal: "Canal",
@@ -95,7 +95,7 @@ const impactCriteria: Array<{
   {
     label: "Equipamentos urbanos e outras fontes de poluição",
     key: "equipamentosUrbanos",
-    options: ["A menos de 50m", "Entre 50 a 10m", "A mais de 100m"],
+    options: ["A menos de 50 m", "Entre 50 e 100 m", "A mais de 100 m"],
   },
 ];
 

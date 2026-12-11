@@ -754,7 +754,7 @@ export class PdfLayout {
   private addFooter() {
     const pageNumber = this.pdf.getPageCount();
     this.page.drawLine({ start: { x: margin, y: 28 }, end: { x: A4.width - margin, y: 28 }, thickness: 0.5, color: rgb(0.75, 0.75, 0.75) });
-    this.page.drawText(`Pagina ${pageNumber}`, { x: A4.width - margin - 45, y: 16, size: 8, font: this.regular, color: rgb(0.35, 0.35, 0.35) });
+    this.page.drawText(`Página ${pageNumber}`, { x: A4.width - margin - 45, y: 16, size: 8, font: this.regular, color: rgb(0.35, 0.35, 0.35) });
   }
 
   display(value: unknown) {

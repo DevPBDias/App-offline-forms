@@ -162,7 +162,7 @@ describe("form schemas", () => {
     expect(classifyPdfImpact(score)).toEqual({
       total: 21,
       classe: null,
-      grau: result.grau,
+      grau: "Sem classificação oficial para 21 pontos",
     });
   });
 

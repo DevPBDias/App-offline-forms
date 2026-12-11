@@ -304,6 +304,7 @@ describe("automated PDF visual artifacts", () => {
     expect(aText).toContain("ÍNDICE DE IMPACTO AMBIENTAL MACROSCÓPICO");
     expect(aText).toContain("Parâmetro macroscópico");
     expect(aText).toContain("(X) Transparente");
+    expect(aText).toContain("Entre 50 e 100 m");
     expect(aText).toContain("Somatório");
     expect(aText).toContain(
       "CLASSIFICAÇÃO DAS NASCENTES QUANTO AOS IMPACTOS MACROSCÓPICOS",
@@ -313,6 +314,11 @@ describe("automated PDF visual artifacts", () => {
     expect(aText).toContain("OBSERVAÇÕES SOBRE CARACTERÍSTICAS FÍSICAS");
     expect(aText).toContain("Fertilidade aparente");
     expect(aText).toContain("USO DA TERRA EM LOCAIS PRÓXIMOS");
+    expect(
+      aPages.slice(1).every(
+        (page) => !page.some((item) => item.str === "ANEXO A"),
+      ),
+    ).toBe(true);
     const aDateHeader = aPageItems.find(
       (item) => item.str === "DATA DA AVALIAÇÃO",
     );

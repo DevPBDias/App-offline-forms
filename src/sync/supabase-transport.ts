@@ -157,6 +157,7 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
           latitude: photograph.latitude ?? null,
           longitude: photograph.longitude ?? null,
           original_name: photograph.originalName ?? null,
+          caption: photograph.caption?.trim() || null,
           "order": photograph.order ?? 0,
           storage_path: storagePath,
           uploaded_at: new Date().toISOString(),

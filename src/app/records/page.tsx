@@ -38,13 +38,14 @@ type AdminRecordRow = {
 
 async function loadAdminPhotographs(recordId: string) {
   const supabase = createSupabaseBrowserClient();
-  const { data, error } = await supabase.from("photographs").select("id,record_id,owner_id,mime_type,size,captured_at,latitude,longitude,original_name,order,storage_path,uploaded_at").eq("record_id", recordId);
+  const { data, error } = await supabase.from("photographs").select("id,record_id,owner_id,mime_type,size,captured_at,latitude,longitude,original_name,caption,order,storage_path,uploaded_at").eq("record_id", recordId);
   if (error) throw error;
   for (const row of data ?? []) {
     const { data: blob, error: downloadError } = await supabase.storage.from("siga-photographs").download(row.storage_path);
     if (downloadError || !blob) throw downloadError ?? new Error("Foto não encontrada no armazenamento.");
     const photo: Photograph = {
       id: row.id, recordId: row.record_id, originalName: row.original_name ?? undefined,
+      caption: row.caption ?? undefined,
       order: row.order, blob, mimeType: row.mime_type, size: row.size,
       capturedAt: row.captured_at, latitude: row.latitude ?? undefined,
       longitude: row.longitude ?? undefined, uploadStatus: "uploaded",

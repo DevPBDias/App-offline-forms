@@ -5,7 +5,7 @@ import {
   getAnexoCCompletionIssues,
 } from "@/features/forms/completion";
 import { PdfLayout } from "@/features/pdf/layout";
-import { formatLabel } from "@/features/pdf/utils";
+import { formatDateOnly, formatLabel } from "@/features/pdf/utils";
 
 export async function generateAnexoC(record: AnexoCRecord) {
   const data = record.data as unknown as AnexoCData;
@@ -14,76 +14,134 @@ export async function generateAnexoC(record: AnexoCRecord) {
     data.completionStatus,
     getAnexoCCompletionIssues(data),
   );
-  const layout = await PdfLayout.create("C", record.id);
-  layout.title("AVALIACAO DAS PROPRIEDADES RURAIS", false);
+  const layout = await PdfLayout.create("C", record.id, {
+    showContinuationAnnex: false,
+  });
+  layout.title("AVALIAÇÃO DAS PROPRIEDADES RURAIS", false, 13, true);
+  const assessmentDate = formatDateOnly(data.assessmentDate);
+  if (assessmentDate) layout.rightAlignedText(assessmentDate);
 
-  layout.section("Identificacao do produtor rural");
-  layout.fieldGrid([
-    ["Data da avaliacao", data.assessmentDate],
-    ["Nome", data.nomeProdutor],
-    ["CPF", data.cpfProdutor],
-    ["Apelido", data.apelidoProdutor],
-    ["Contato", data.contatoProdutor],
-    ["Situacao", formatLabel(data.situacaoProdutor, { proprietario: "Proprietario", posseiro: "Posseiro", outra: "Outra situacao" })],
-    ["Nome do proprietario", data.nomeProprietario],
-    ["CPF do proprietario", data.cpfProprietario],
-    ["Apelido do proprietario", data.apelidoProprietario],
-    ["Contato do proprietario", data.contatoProprietario],
+  layout.plainSection("Identificação do produtor rural");
+  layout.reportInlineFieldRows([
+    [["Nome", data.nomeProdutor]],
+    [["CPF", data.cpfProdutor]],
   ]);
-
-  layout.section("Informacoes sobre o imovel rural");
-  layout.fieldGrid([
-    ["Municipio", data.municipio],
-    ["Comunidade", data.comunidade],
-    ["Nome da propriedade", data.nomePropriedade],
-    ["Area", data.areaHa ? `${data.areaHa} ha` : undefined],
-    ["N. pessoas residentes", data.numeroPessoas],
-    ["Distancia da sede do municipio", data.distanciaSedeKm ? `${data.distanciaSedeKm} km` : undefined],
-    ["Coordenadas da sede", data.coordenadasSede],
+  layout.reportInlineGridRows(
+    [[
+      ["Apelido", data.apelidoProdutor],
+      ["Contato", data.contatoProdutor],
+    ]],
+    2,
+  );
+  layout.reportInlineFieldRows([
+    [[
+      "Proprietário/posseiro/outra situação",
+      formatLabel(data.situacaoProdutor, {
+        proprietario: "Proprietário",
+        posseiro: "Posseiro",
+        outra: "Outra situação",
+      }),
+    ]],
+    [["Nome do proprietário", data.nomeProprietario]],
+    [["CPF", data.cpfProprietario]],
   ]);
-
-  layout.section("Culturas desenvolvidas");
-  layout.table(
-    ["Tipo", "Area", "Rendimento por ha"],
-    data.culturas?.length ? data.culturas.map((culture) => [
-      culture.tipo ?? "Nao informado",
-      culture.area ?? "Nao informado",
-      culture.rendimentoHa ?? "Nao informado",
-    ]) : [["Nao informado", "Nao informado", "Nao informado"]],
+  layout.reportInlineGridRows(
+    [[
+      ["Apelido", data.apelidoProprietario],
+      ["Contato", data.contatoProprietario],
+    ]],
+    2,
   );
 
-  layout.section("Criacao de animais");
-  layout.table(
-    ["Tipo", "Numero de cabecas"],
-    data.animais?.length ? data.animais.map((animal) => [animal.tipo ?? "Nao informado", animal.quantidade ?? "Nao informado"]) : [["Nao informado", "Nao informado"]],
+  layout.leftSection("Informações sobre o imóvel rural");
+  layout.reportInlineFieldRows([
+    [["Município", data.municipio]],
+    [["Comunidade", data.comunidade]],
+    [["Nome da propriedade", data.nomePropriedade]],
+    [["Distância da sede do município (km)", data.distanciaSedeKm]],
+    [["Coordenadas da sede do imóvel", data.coordenadasSede]],
+  ]);
+  layout.reportInlineGridRows(
+    [[
+      ["Área (ha)", data.areaHa],
+      ["Nº pessoas que residem", data.numeroPessoas],
+    ]],
+    2,
   );
 
-  layout.section("Outras atividades produtivas");
-  layout.table(
-    ["Tipo", "Descricao"],
-    data.atividadesProdutivas?.length ? data.atividadesProdutivas.map((activity) => [activity.tipo ?? "Nao informado", activity.descricao ?? "Nao informado"]) : [["Nao informado", "Nao informado"]],
+  layout.leftSection("Culturas desenvolvidas");
+  const cultures = data.culturas?.length
+    ? data.culturas
+    : [{ tipo: undefined, area: undefined, rendimentoHa: undefined }];
+  layout.reportInlineGridRows(
+    cultures.map((culture) => [
+      ["Tipo", culture.tipo],
+      ["Área", culture.area],
+      ["Rendimento/ha", culture.rendimentoHa],
+    ]),
+    3,
   );
 
-  layout.section("Informacoes sobre o solo");
-  layout.fieldGrid([
-    ["Declividade media", data.declividadeMedia],
-    ["Manejo de solo empregado", data.manejoSolo],
-    ["Tipo de solo predominante", data.tipoSolo],
-  ]);
-  layout.field("Praticas conservacionistas utilizadas", data.praticasConservacionistas);
+  layout.leftSection("Criação de animais");
+  const animals = data.animais?.length
+    ? data.animais
+    : [{ tipo: undefined, quantidade: undefined }];
+  layout.reportInlineGridRows(
+    animals.map((animal) => [
+      ["Tipo", animal.tipo],
+      ["Nº cabeças", animal.quantidade],
+    ]),
+    2,
+  );
 
-  layout.section("Informacoes ambientais", 110);
-  layout.fieldGrid([
-    ["Adubo - tipo", data.aduboTipo],
-    ["Adubo - quantidade", data.aduboQuantidade],
-    ["Adubo - periodicidade", data.aduboPeriodicidade],
-    ["Defensivos - quais", data.defensivosQuais],
-    ["Defensivos - quantidade", data.defensivosQuantidade],
-    ["Defensivos - periodicidade", data.defensivosPeriodicidade],
+  layout.leftSection("Outras atividades produtivas");
+  const activities = data.atividadesProdutivas?.length
+    ? data.atividadesProdutivas
+    : [{ tipo: undefined, descricao: undefined }];
+  activities.forEach((activity, index) => {
+    layout.reportInlineFieldRows([
+      [["Tipo", activity.tipo]],
+      [["Descrição", activity.descricao]],
+    ]);
+    if (index < activities.length - 1) layout.verticalSpace();
+  });
+
+  layout.leftSection("Informações sobre o solo");
+  layout.reportInlineFieldRows([
+    [["Declividade média da área de plantio", data.declividadeMedia]],
+    [["Manejo de solo empregado", data.manejoSolo]],
+    [["Tipo de solo predominante", data.tipoSolo]],
+    [[
+      "Práticas conservacionistas utilizadas",
+      data.praticasConservacionistas,
+    ]],
   ]);
-  layout.section("Outras informacoes");
-  layout.field("Tipos de tratos culturais utilizados", data.tratosCulturais);
-  layout.field("Irrigacao", data.irrigacao);
+  layout.verticalSpace();
+
+  layout.leftSection("Informações ambientais");
+  layout.reportDashHeader("Aplicação de adubo");
+  layout.reportInlineFieldRows([[["Tipo", data.aduboTipo]]]);
+  layout.reportInlineGridRows(
+    [[
+      ["Quantidade", data.aduboQuantidade],
+      ["Periodicidade", data.aduboPeriodicidade],
+    ]],
+    2,
+  );
+  layout.reportDashHeader("Defensivos agrícolas");
+  layout.reportInlineFieldRows([[["Tipo", data.defensivosQuais]]]);
+  layout.reportInlineGridRows(
+    [[
+      ["Quantidade", data.defensivosQuantidade],
+      ["Periodicidade", data.defensivosPeriodicidade],
+    ]],
+    2,
+  );
+
+  layout.leftSection("Outras informações");
+  layout.reportDashHeader("Tipos de tratos culturais utilizados");
+  layout.reportInlineFieldRows([[["Descrição", data.tratosCulturais]]]);
+  layout.reportInlineFieldRows([[["- Irrigação", data.irrigacao]]]);
 
   layout.finish();
   return layout.pdf;

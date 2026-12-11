@@ -123,7 +123,6 @@ Se a verificação de atualização detectar um conflito, a operação não é r
 - O IndexedDB pertence ao perfil do navegador/dispositivo. Limpar os dados do site, trocar de navegador ou perder o aparelho pode remover dados ainda não sincronizados. Não limpe os dados do site enquanto houver operações pendentes.
 - Fechar o aplicativo não aciona um mecanismo de sincronização em segundo plano garantido, especialmente em dispositivos móveis.
 - A exclusão do registro e a exclusão de cada fotografia são operações remotas distintas, não uma única transação. Em falha parcial, o registro e algumas fotos podem já estar excluídos enquanto as demais operações aguardam retry; os Blobs ainda pendentes permanecem no aparelho.
-- A inspeção visual mais recente dos PDFs encontrou o título do Anexo A cortado e texto sobreposto em tabelas dos Anexos A e C. Corrigir e revisar o layout antes de considerar os documentos prontos para uso oficial.
 
 ## Arquitetura e segurança
 

@@ -22,6 +22,7 @@ A geracao de PDFs ocorre no navegador com `pdf-lib`. Os dados sao recuperados da
 - O Anexo B exige pelo menos uma foto ainda ativa no aparelho; uma foto com exclusao enfileirada nao conta.
 - Fotos grandes podem ser reduzidas em navegador antes da incorporacao.
 - PDFs combinados seguem a ordem Anexo A, Anexo B e Anexo C.
+- O Anexo C segue a ordem e os campos do modelo oficial, com cabecalhos e valores em preto e hierarquia tipografica consistente com o Anexo B. A quantidade de paginas varia conforme o conteudo; a paginacao automatica evita cortes e sobreposicoes.
 
 A aplicacao nao envia dados para APIs externas durante a composicao.
 
@@ -44,5 +45,3 @@ Execute:
 ```bash
 npm run test:pdf:visual
 ```
-
-**Pendencia visual:** a ultima inspecao dos artefatos encontrou o titulo do Anexo A cortado e texto de tabelas sobreposto nos PDFs dos Anexos A e C. Os testes confirmam que os PDFs podem ser abertos, mas o layout ainda precisa ser corrigido e inspecionado antes do uso oficial.

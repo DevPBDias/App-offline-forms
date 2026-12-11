@@ -176,6 +176,7 @@ async function encodePhotograph(photograph: Photograph): Promise<StoredPhotograp
   }
   const {
     originalName,
+    caption,
     mimeType,
     size,
     capturedAt,
@@ -190,6 +191,7 @@ async function encodePhotograph(photograph: Photograph): Promise<StoredPhotograp
     ...photograph,
     vaultUserId: userId,
     originalName: undefined,
+    caption: undefined,
     mimeType: "application/octet-stream",
     size: 0,
     capturedAt: "",
@@ -203,6 +205,7 @@ async function encodePhotograph(photograph: Photograph): Promise<StoredPhotograp
       userId,
       {
         originalName,
+        caption,
         mimeType,
         size,
         capturedAt,
@@ -245,6 +248,7 @@ async function decodePhotograph(photograph: StoredPhotograph): Promise<Photograp
     Pick<
       Photograph,
       | "originalName"
+      | "caption"
       | "mimeType"
       | "size"
       | "capturedAt"
@@ -264,6 +268,7 @@ async function decodePhotograph(photograph: StoredPhotograph): Promise<Photograp
     id: photograph.id,
     recordId: photograph.recordId,
     originalName: metadata.originalName,
+    caption: metadata.caption,
     order: photograph.order,
     blob: await decryptBlob(
       photograph.vaultUserId,

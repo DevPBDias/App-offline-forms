@@ -308,7 +308,7 @@ function SaveStatus({ status }: { status: SaveState }) {
 }
 
 export const inputClass =
-  "min-h-10 w-full min-w-0 max-w-full rounded-lg border border-teal-200 bg-white px-3 py-1.5 text-sm text-slate-950 placeholder:text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-100";
+  "min-h-11 w-full min-w-0 max-w-full rounded-lg border border-teal-200 bg-white px-3 py-2 text-base text-slate-950 placeholder:text-sm outline-none transition focus:border-teal-700 focus:ring-2 focus:ring-teal-100";
 
 export const Form = Object.assign(Root, {
   Progress,

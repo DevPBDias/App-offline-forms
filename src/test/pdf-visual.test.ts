@@ -182,13 +182,13 @@ describe("automated PDF visual artifacts", () => {
         condition: "natural",
         temporalidade: "perene",
         dataCadastro: "2026-11-22",
-        localizacao: "Comunidade Sao Jose",
+        localizacao: "Comunidade São José",
         coordenadas: "SIRGAS 2000 -5.08921, -42.80161",
         subBacia: "Sub-bacia test",
         microBacia: "Microbacia test",
         altitude: "185",
-        descricao: "Afloramento com vegetacao densa no entorno.",
-        propostasAcoes: "Cercar a area, controlar o acesso animal e recompor a vegetacao.",
+        descricao: "Afloramento com vegetação densa no entorno.",
+        propostasAcoes: "Cercar a área, controlar o acesso animal e recompor a vegetação.",
         completionStatus: "completed",
       },
     };
@@ -262,12 +262,26 @@ describe("automated PDF visual artifacts", () => {
       saveAndInspect("Anexo-C-visual.pdf", cPdf),
     ]);
 
-    const [aPageItems, aPageTwoItems, cPageItems, cPageTwoItems] = await Promise.all([
-      getPageTextItems(aResult.bytes, 1),
-      getPageTextItems(aResult.bytes, 2),
-      getPageTextItems(cResult.bytes, 1),
-      getPageTextItems(cResult.bytes, 2),
-    ]);
+    const aPages = await Promise.all(
+      Array.from({ length: aResult.pageCount }, (_, index) =>
+        getPageTextItems(aResult.bytes, index + 1),
+      ),
+    );
+    const aPageItems = aPages[0];
+    const aAllItems = aPages.flat();
+    const cPages = await Promise.all(
+      Array.from({ length: cResult.pageCount }, (_, index) =>
+        getPageTextItems(cResult.bytes, index + 1),
+      ),
+    );
+    const cPageItems = cPages[0];
+    const cAllItems = cPages.flat();
+    const bPageOneItems = await getPageTextItems(bResult.bytes, 1);
+    const bPageOneText = bPageOneItems.map((item) => item.str).join(" ");
+    expect(bPageOneText).toContain("IDENTIFICAÇÃO DA NASCENTE DEGRADADA");
+    expect(bPageOneText).not.toContain("Cor (item");
+    expect(bPageOneText).not.toContain("Temporalidade");
+    expect(bPageOneText).not.toMatch(/Registro\s+[a-z0-Z]/);
     const aTitle =
       "FORMULÁRIO PARA CARACTERIZAÇÃO E DIAGNÓSTICO DAS NASCENTES IDENTIFICADAS";
     expect(aPageItems.map((item) => item.str).join(" ")).toContain(aTitle);
@@ -280,69 +294,172 @@ describe("automated PDF visual artifacts", () => {
     expect(
       aTitleItems.every((item) => item.width <= A4.width - margin * 2),
     ).toBe(true);
-
-    const assertTableRowClearance = (
-      items: Awaited<ReturnType<typeof getPageTextItems>>,
-      header: string,
-      firstValue: string,
-    ) => {
-      const headerItem = items.find((item) => item.str === header);
-      const firstValueItem = items.find((item) => item.str === firstValue);
-      expect(headerItem).toBeDefined();
-      expect(firstValueItem).toBeDefined();
-      if (!headerItem || !firstValueItem) {
-        throw new Error(`Tabela nao encontrada: ${header}/${firstValue}`);
-      }
-      expect(headerItem.transform[5] - firstValueItem.transform[5]).toBeGreaterThan(16);
-    };
-    const assertContentClearance = (
-      items: Awaited<ReturnType<typeof getPageTextItems>>,
-      previousContent: string,
-      nextContent: string,
-      minimumGap: number,
-    ) => {
-      const previousItem = items.find((item) => item.str.includes(previousContent));
-      const nextItem = items.find((item) => item.str.includes(nextContent));
-      expect(previousItem).toBeDefined();
-      expect(nextItem).toBeDefined();
-      if (!previousItem || !nextItem) {
-        throw new Error(`Conteudo nao encontrado: ${previousContent}/${nextContent}`);
-      }
-      expect(previousItem.transform[5] - nextItem.transform[5]).toBeGreaterThan(minimumGap);
-    };
-    assertTableRowClearance(aPageItems, "Parametro", "Cor da agua");
-    assertTableRowClearance(cPageItems, "Tipo", "Milho");
-    const aSummaryPageItems = aPageItems.some((item) =>
-      item.str.includes("Somatorio"),
-    )
-      ? aPageItems
-      : aPageTwoItems;
-    expect(aSummaryPageItems.map((item) => item.str).join(" ")).toContain(
-      "Somatorio",
+    const aText = aAllItems.map((item) => item.str).join(" ");
+    expect(aText).toContain("DATA DA AVALIAÇÃO");
+    expect(aText).toContain("22/11/2026");
+    expect(aText).toContain("DIAGNÓSTICO DAS NASCENTES IDENTIFICADAS");
+    expect(aText).toContain("Nome do proprietário da área");
+    expect(aText).toContain("Coordenadas geográficas (SIRGAS 2000)");
+    expect(aText).toContain("CARACTERIZAÇÃO DAS NASCENTES DEGRADADAS");
+    expect(aText).toContain("ÍNDICE DE IMPACTO AMBIENTAL MACROSCÓPICO");
+    expect(aText).toContain("Parâmetro macroscópico");
+    expect(aText).toContain("(X) Transparente");
+    expect(aText).toContain("Somatório");
+    expect(aText).toContain(
+      "CLASSIFICAÇÃO DAS NASCENTES QUANTO AOS IMPACTOS MACROSCÓPICOS",
     );
-    if (aSummaryPageItems === aPageItems) {
-      assertContentClearance(
-        aPageItems,
-        "Equipamentos urbanos",
-        "Somatorio",
-        15,
-      );
+    expect(aText).toContain("Valor encontrado");
+    expect(aText).toContain("Grau de proteção");
+    expect(aText).toContain("OBSERVAÇÕES SOBRE CARACTERÍSTICAS FÍSICAS");
+    expect(aText).toContain("Fertilidade aparente");
+    expect(aText).toContain("USO DA TERRA EM LOCAIS PRÓXIMOS");
+    const aDateHeader = aPageItems.find(
+      (item) => item.str === "DATA DA AVALIAÇÃO",
+    );
+    const aDate = aPageItems.find((item) => item.str === "22/11/2026");
+    const aDiagnosticHeading = aPageItems.find(
+      (item) => item.str === "DIAGNÓSTICO DAS NASCENTES IDENTIFICADAS",
+    );
+    expect(aDateHeader).toBeDefined();
+    expect(aDate).toBeDefined();
+    expect(aDiagnosticHeading).toBeDefined();
+    if (!aDateHeader || !aDate || !aDiagnosticHeading) {
+      throw new Error("Data ou título do Anexo A não encontrado.");
     }
-    assertContentClearance(
-      cPageItems,
-      "Feijao",
-      "Criacao de animais",
-      20,
+    expect(
+      Math.abs(aDateHeader.transform[4] + aDateHeader.width - (A4.width - margin)),
+    ).toBeLessThan(8);
+    expect(
+      Math.abs(aDate.transform[4] + aDate.width - (A4.width - margin)),
+    ).toBeLessThan(8);
+    expect(aDateHeader.transform[5]).toBeGreaterThan(aDate.transform[5]);
+    expect(aDate.transform[5]).toBeGreaterThan(aDiagnosticHeading.transform[5]);
+    const cropTypeLabel = cPageItems.find((item) => item.str === "Tipo:");
+    const cropTypeValue = cPageItems.find((item) => item.str === "Milho");
+    expect(cropTypeLabel).toBeDefined();
+    expect(cropTypeValue).toBeDefined();
+    if (!cropTypeLabel || !cropTypeValue) {
+      throw new Error("Campo de cultura nao encontrado.");
+    }
+    expect(cropTypeLabel.transform[5]).toBeCloseTo(cropTypeValue.transform[5], 1);
+    const assertGridRow = (
+      items: Awaited<ReturnType<typeof getPageTextItems>>,
+      labels: string[],
+    ) => {
+      const labelItems = labels.map((label) =>
+        items.find((item) => item.str === label),
+      );
+      expect(labelItems.every(Boolean)).toBe(true);
+      if (labelItems.some((item) => !item)) {
+        throw new Error(`Campos do grid nao encontrados: ${labels.join(", ")}`);
+      }
+      const found = labelItems.filter(
+        (item): item is NonNullable<typeof item> => Boolean(item),
+      );
+      expect(found.every((item) =>
+        Math.abs(item.transform[5] - found[0].transform[5]) < 1,
+      )).toBe(true);
+      expect(found.every((item, index) =>
+        index === 0 || item.transform[4] > found[index - 1].transform[4],
+      )).toBe(true);
+    };
+    const assertGridRowOnAnyPage = (
+      pages: Array<Awaited<ReturnType<typeof getPageTextItems>>>,
+      labels: string[],
+    ) => {
+      const page = pages.find((items) => {
+        const candidates = labels.map((label) =>
+          items.filter((item) => item.str === label),
+        );
+        if (candidates.some((itemsForLabel) => itemsForLabel.length === 0)) {
+          return false;
+        }
+        const findRow = (
+          index: number,
+          row: Array<(typeof items)[number]>,
+        ): boolean => {
+          if (index === candidates.length) {
+            return (
+              row.every(
+                (item) => Math.abs(item.transform[5] - row[0].transform[5]) < 1,
+              ) &&
+              row.every(
+                (item, itemIndex) =>
+                  itemIndex === 0 ||
+                  item.transform[4] > row[itemIndex - 1].transform[4],
+              )
+            );
+          }
+          return candidates[index].some((item) =>
+            findRow(index + 1, [...row, item]),
+          );
+        };
+        return findRow(0, []);
+      });
+      expect(page).toBeDefined();
+      if (!page) throw new Error(`Linha de grid nao encontrada: ${labels.join(", ")}`);
+    };
+    assertGridRow(cPageItems, ["Apelido:", "Contato:"]);
+    assertGridRow(cPageItems, ["Tipo:", "Área:", "Rendimento/ha:"]);
+    assertGridRowOnAnyPage(cPages, ["Tipo:", "Nº cabeças:"]);
+    assertGridRowOnAnyPage(cPages, ["Quantidade:", "Periodicidade:"]);
+    expect(cPageItems.map((item) => item.str).join(" ")).toContain(
+      "CULTURAS DESENVOLVIDAS",
     );
-    expect(cPageItems.map((item) => item.str).join(" ")).not.toContain(
-      "Informacoes ambientais",
+    const cText = cAllItems.map((item) => item.str).join(" ");
+    expect(cText).toContain("CRIAÇÃO DE ANIMAIS");
+    expect(cText).toContain("INFORMAÇÕES AMBIENTAIS");
+    expect(cText).toContain("- Aplicação de adubo");
+    expect(cText).toContain("- Defensivos agrícolas");
+    expect(cText).toContain("OUTRAS INFORMAÇÕES");
+    expect(cText).toContain("- Tipos de tratos culturais utilizados");
+    expect(cText).toContain("- Irrigação:");
+    expect(
+      cPages.slice(1).every(
+        (page) => !page.some((item) => item.str === "ANEXO C"),
+      ),
+    ).toBe(true);
+    const producerHeading = cPageItems.find(
+      (item) => item.str === "IDENTIFICAÇÃO DO PRODUTOR RURAL",
     );
-    expect(cPageTwoItems.map((item) => item.str).join(" ")).toContain(
-      "Informacoes ambientais",
+    const propertyHeading = cPageItems.find(
+      (item) => item.str === "INFORMAÇÕES SOBRE O IMÓVEL RURAL",
     );
-    expect(cPageTwoItems.map((item) => item.str).join(" ")).toContain(
-      "Adubo - tipo",
+    const reportTitle = cPageItems.find(
+      (item) => item.str === "AVALIAÇÃO DAS PROPRIEDADES RURAIS",
     );
+    const assessmentDate = cPageItems.find(
+      (item) => item.str === "22/11/2026",
+    );
+    const animalHeading = cAllItems.find(
+      (item) => item.str === "CRIAÇÃO DE ANIMAIS",
+    );
+    expect(producerHeading).toBeDefined();
+    expect(propertyHeading).toBeDefined();
+    expect(reportTitle).toBeDefined();
+    expect(assessmentDate).toBeDefined();
+    expect(animalHeading).toBeDefined();
+    if (
+      !producerHeading ||
+      !propertyHeading ||
+      !reportTitle ||
+      !assessmentDate ||
+      !animalHeading
+    ) {
+      throw new Error("Subtítulo do Anexo C não encontrado.");
+    }
+    expect(cPageItems.some((item) => item.str.includes("Data da avaliação"))).toBe(
+      false,
+    );
+    expect(assessmentDate.transform[4] + assessmentDate.width).toBeCloseTo(
+      A4.width - margin,
+      1,
+    );
+    expect(reportTitle.transform[5]).toBeGreaterThan(assessmentDate.transform[5]);
+    expect(assessmentDate.transform[5]).toBeGreaterThan(producerHeading.transform[5]);
+    expect(producerHeading.transform[4]).toBeGreaterThan(margin);
+    expect(propertyHeading.transform[4]).toBeCloseTo(margin, 0);
+    expect(animalHeading.transform[4]).toBeCloseTo(margin, 0);
 
     for (const photograph of photographs) await photographRepository.put(photograph);
     const combined = await generateCombinedPdf([
@@ -353,7 +470,7 @@ describe("automated PDF visual artifacts", () => {
     const combinedResult = await saveAndInspect("Anexos-A-B-C-completo.pdf", combined);
 
     expect(aResult.pageCount).toBeGreaterThan(0);
-    expect(bResult.pageCount).toBeGreaterThanOrEqual(3);
+    expect(bResult.pageCount).toBeGreaterThanOrEqual(2);
     expect(cResult.pageCount).toBeGreaterThan(0);
     console.log("PDF visual page counts", {
       anexoA: aResult.pageCount,

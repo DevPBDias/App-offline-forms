@@ -5,7 +5,6 @@ import {
   getAnexoBCompletionIssues,
 } from "@/features/forms/completion";
 import { PdfLayout } from "@/features/pdf/layout";
-import { formatLabel } from "@/features/pdf/utils";
 
 export async function generateAnexoB(record: AnexoBRecord, photographs: Photograph[]) {
   const data = record.data as unknown as AnexoBData;
@@ -15,38 +14,37 @@ export async function generateAnexoB(record: AnexoBRecord, photographs: Photogra
     getAnexoBCompletionIssues(data, photographs.length),
   );
   const layout = await PdfLayout.create("B", record.id);
-  layout.title("FICHA INDIVIDUAL DA NASCENTE", false);
-  layout.section("Identificacao da nascente degradada");
-  layout.fieldGrid([
-    ["Identificacao da nascente", data.nascenteId],
-    ["Data do cadastro", data.dataCadastro],
-    ["Localizacao", data.localizacao],
-    ["Coordenadas geograficas", data.coordenadas],
-    ["Sub-bacia", data.subBacia],
-    ["Microbacia", data.microBacia],
-    ["Altitude", data.altitude ? `${data.altitude} m` : undefined],
+  layout.title("FICHA INDIVIDUAL DA NASCENTE", false, 13, true);
+  layout.plainSection("Identificação da nascente degradada");
+  layout.identificationGrid([
+    [
+      ["Data do cadastro", data.dataCadastro],
+      ["Localização", data.localizacao],
+      ["Coordenadas geográficas", data.coordenadas],
+    ],
+    [
+      ["Sub-bacia", data.subBacia],
+      ["Microbacia", data.microBacia],
+      ["Altitude", data.altitude ? `${data.altitude} m` : undefined],
+    ],
   ]);
-  layout.field("Cor (item 6.4.19)", formatLabel(data.condition, {
-    natural: "Natural",
-    antropizada: "Antropizada",
-    drenada: "Drenada",
-    represada: "Represada",
-    aterada: "Aterada",
-    drenada_confinada: "Drenada confinada",
-    indefinida: "Indefinida",
-  }));
-  layout.field("Temporalidade", formatLabel(data.temporalidade, { perene: "Perene", intermitente: "Intermitente" }));
-
-  layout.section("Descricao da nascente e das condicoes do entorno");
-  layout.field("Descricao", data.descricao);
-  layout.section("Proposicao de acoes para recuperacao, conservacao ou protecao");
-  layout.field("Acoes", data.propostasAcoes);
+  layout.labelValueBlock(
+    "Descrição da nascente e das condições do entorno",
+    data.descricao,
+    92,
+  );
+  layout.labelValueBlock(
+    "Proposição de ações para recuperação, conservação ou proteção",
+    data.propostasAcoes,
+    92,
+  );
 
   layout.section("Fotografias");
   if (!photographs.length) {
     layout.field("Fotografias", "Nenhuma fotografia adicionada");
   } else {
     const ordered = [...photographs].sort((left, right) => (left.order ?? 0) - (right.order ?? 0));
+    const gridPhotos: Array<{ bytes: Uint8Array; caption: string; mimeType: string }> = [];
     for (let index = 0; index < ordered.length; index++) {
       const photo = ordered[index];
       let bytes = new Uint8Array(await photo.blob.arrayBuffer());
@@ -79,8 +77,15 @@ export async function generateAnexoB(record: AnexoBRecord, photographs: Photogra
           }
         }
       }
-      await layout.image(bytes, `${photo.originalName ?? `Fotografia ${index + 1}`} (fotografia ${index + 1} de ${ordered.length})`, mimeType);
+      gridPhotos.push({
+        bytes,
+        caption: photo.caption?.trim()
+          ? `${photo.caption.trim()} — ${photo.originalName ?? `Fotografia ${index + 1}`}`
+          : photo.originalName ?? `Fotografia ${index + 1}`,
+        mimeType,
+      });
     }
+    await layout.imageGrid(gridPhotos);
   }
   layout.finish();
   return layout.pdf;

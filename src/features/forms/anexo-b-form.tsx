@@ -147,12 +147,33 @@ function AnexoBRecordForm({
       ) {
         setMessage("A fotografia foi removida, mas o rascunho não foi salvo.");
       }
+
     } catch (error) {
       console.error("Falha ao excluir a fotografia.", error);
       setMessage("Não foi possível excluir a fotografia. Tente novamente.");
     } finally {
       setPhotoActivity(null);
     }
+  }
+
+  async function updatePhotoCaption(id: string, caption: string) {
+    const photo = photos.find((item) => item.id === id);
+    if (!photo) return;
+    const updated = { ...photo, caption };
+    await savePhotograph({
+      ...updated,
+      ownerId: photoOwnerId ?? (auth.status === "authenticated" ? auth.user.id : undefined),
+      actorId: auth.status === "authenticated" ? auth.user.id : undefined,
+    });
+    setPhotos((current) =>
+      current.map((item) => (item.id === id ? updated : item)),
+    );
+  }
+
+  function editPhotoCaption(id: string, caption: string) {
+    setPhotos((current) =>
+      current.map((item) => (item.id === id ? { ...item, caption } : item)),
+    );
   }
 
   async function complete() {
@@ -176,23 +197,19 @@ function AnexoBRecordForm({
     return true;
   }
 
-  const sections=["Identificacao","Descricao","Acoes","Fotografias"];
+  const sections=["Identificação","Descrição","Ações","Fotografias"];
   if (!recordLoaded) return <LoadingIndicator label="Carregando relatório salvo..." className="mx-auto w-full max-w-5xl px-4 py-8" />;
   if (requestedRecord && !recordFound) return <main className="mx-auto w-full max-w-5xl px-4 py-8"><h1 className="text-lg font-bold text-slate-900">{message ? "Falha ao carregar o relatório" : "Relatório não encontrado neste aparelho"}</h1><p className="mt-2 text-sm text-slate-600">{message || "Este Anexo B não está salvo neste aparelho nem disponível para sua conta no Supabase."}</p><Link href="/records" className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-teal-700 px-4 font-bold text-white">Voltar aos registros</Link></main>;
   return (
     <Form title="Ficha individual da nascente" section={section} sections={sections} setSection={setSection} saveStatus={autosave.status} onComplete={complete} nextHref="/forms/anexo-c">
         <Form.Progress />
         <Form.Step index={0}>
-          <Form.Section title="Identificacao da nascente degradada">
+          <Form.Section title="Identificação da nascente degradada">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Form.Field label="Identificacao da nascente"><input className={inputClass} {...form.register("nascenteId")} /></Form.Field>
-              <Form.Field label="Cor de identificacao (Item 6.4.19)" hint="A cor representa a condicao da nascente; o traco representa a temporalidade.">
-                <select className={inputClass} {...form.register("condition")}><option value="">Selecione</option><option value="natural">Natural - verde</option><option value="antropizada">Antropizada - amarelo</option><option value="drenada">Drenada - azul claro</option><option value="represada">Represada - azul escuro</option><option value="aterada">Aterada - cinza</option><option value="drenada_confinada">Drenada confinada - magenta</option><option value="indefinida">Indefinida - vermelho claro</option></select>
-              </Form.Field>
-              <Form.Field label="Temporalidade"><select className={inputClass} {...form.register("temporalidade")}><option value="">Selecione</option><option value="perene">Perene</option><option value="intermitente">Intermitente</option></select></Form.Field>
+              <Form.Field label="Identificação da nascente"><input className={inputClass} {...form.register("nascenteId")} /></Form.Field>
               <Form.Field label="Data do cadastro"><input className={inputClass} type="date" {...form.register("dataCadastro")} /></Form.Field>
-              <Form.Field label="Localizacao"><textarea className={inputClass} rows={3} {...form.register("localizacao")} /></Form.Field>
-              <Form.Field label="Coordenadas geograficas"><input className={inputClass} {...form.register("coordenadas")} /></Form.Field>
+              <Form.Field label="Localização"><textarea className={inputClass} rows={3} {...form.register("localizacao")} /></Form.Field>
+              <Form.Field label="Coordenadas geográficas (SIRGAS 2000)" hint="Informe latitude e longitude no sistema SIRGAS 2000."><input className={inputClass} {...form.register("coordenadas")} /></Form.Field>
               <Form.Field label="Sub-bacia"><input className={inputClass} {...form.register("subBacia")} /></Form.Field>
               <Form.Field label="Microbacia"><input className={inputClass} {...form.register("microBacia")} /></Form.Field>
               <Form.Field label="Altitude" hint="Unidade: metros."><input className={inputClass} type="number" step="0.1" {...form.register("altitude")} /></Form.Field>
@@ -200,13 +217,13 @@ function AnexoBRecordForm({
           </Form.Section>
         </Form.Step>
         <Form.Step index={1}>
-          <Form.Section title="Descricao da nascente e do entorno">
-            <Form.Field label="Descricao"><textarea className={inputClass} rows={8} {...form.register("descricao")} /></Form.Field>
+          <Form.Section title="Descrição da nascente e do entorno">
+            <Form.Field label="Descrição"><textarea className={inputClass} rows={8} {...form.register("descricao")} /></Form.Field>
           </Form.Section>
         </Form.Step>
         <Form.Step index={2}>
-          <Form.Section title="Proposicao de acoes">
-            <Form.Field label="Acoes para recuperacao, conservacao ou protecao"><textarea className={inputClass} rows={8} {...form.register("propostasAcoes")} /></Form.Field>
+          <Form.Section title="Proposição de ações">
+            <Form.Field label="Ações para recuperação, conservação ou proteção"><textarea className={inputClass} rows={8} {...form.register("propostasAcoes")} /></Form.Field>
           </Form.Section>
         </Form.Step>
         <Form.Step index={3}>
@@ -227,6 +244,18 @@ function AnexoBRecordForm({
                 <article key={photo.id} className="overflow-hidden rounded-xl border border-teal-100 bg-white">
                   {photoUrls[photo.id]?<img src={photoUrls[photo.id]} alt={`Fotografia ${index+1}`} className="h-56 w-full object-cover"/>:null}
                   <div className="flex items-center justify-between gap-3 p-3"><span className="truncate text-sm text-slate-600">{photo.originalName??`Fotografia ${index+1}`}</span><button type="button" disabled={Boolean(photoActivity)} className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-teal-300 px-3 font-bold text-teal-800 disabled:opacity-60" onClick={()=>void removePhoto(photo.id)}>{photoActivity === photo.id ? <><LoadingSpinner size="small" />Salvando...</> : "Excluir"}</button></div>
+                  <div className="border-t border-teal-100 p-3">
+                    <label className="grid gap-1 text-sm font-semibold text-slate-700">
+                      Legenda (opcional)
+                      <input
+                        className={inputClass}
+                        value={photo.caption ?? ""}
+                        placeholder="Ex.: Vista geral da nascente"
+                        onChange={(event) => editPhotoCaption(photo.id, event.target.value)}
+                        onBlur={(event) => void updatePhotoCaption(photo.id, event.target.value)}
+                      />
+                    </label>
+                  </div>
                 </article>
               ))}</div>
             ):<p className="text-sm text-slate-600">Nenhuma fotografia adicionada.</p>}

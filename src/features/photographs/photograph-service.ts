@@ -46,7 +46,7 @@ export async function savePhotograph(
 export async function loadRemotePhotographs(recordId: string) {
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase.from("photographs")
-    .select("id,record_id,owner_id,mime_type,size,captured_at,latitude,longitude,original_name,order,storage_path,uploaded_at")
+    .select("id,record_id,owner_id,mime_type,size,captured_at,latitude,longitude,original_name,caption,order,storage_path,uploaded_at")
     .eq("record_id", recordId);
   if (error) throw error;
 
@@ -63,6 +63,7 @@ export async function loadRemotePhotographs(recordId: string) {
       ownerId: row.owner_id,
       storagePath: row.storage_path,
       originalName: row.original_name ?? undefined,
+      caption: row.caption ?? undefined,
       order: row.order,
       blob,
       mimeType: row.mime_type,

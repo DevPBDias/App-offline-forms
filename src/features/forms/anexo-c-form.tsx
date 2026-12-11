@@ -110,7 +110,7 @@ function AnexoCRecordForm({requestedRecordId}:{requestedRecordId:string|null}) {
               <Form.Field label="Area (ha)" hint="Unidade: hectares."><input className={inputClass} type="number" step="0.01" {...form.register("areaHa")} /></Form.Field>
               <Form.Field label="Numero de pessoas que residem"><input className={inputClass} type="number" min="0" step="1" {...form.register("numeroPessoas")} /></Form.Field>
               <Form.Field label="Distancia da sede do municipio (km)"><input className={inputClass} type="number" step="0.1" {...form.register("distanciaSedeKm")} /></Form.Field>
-              <Form.Field label="Coordenadas da sede do imovel"><input className={inputClass} {...form.register("coordenadasSede")} /></Form.Field>
+              <Form.Field label="Coordenadas da sede do imovel (SIRGAS 2000)" hint="Informe latitude e longitude no sistema SIRGAS 2000."><input className={inputClass} {...form.register("coordenadasSede")} /></Form.Field>
             </div>
           </Form.Section>
         </Form.Step>

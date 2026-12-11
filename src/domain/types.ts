@@ -39,6 +39,7 @@ export interface Photograph {
   id: string;
   recordId: string;
   originalName?: string;
+  caption?: string;
   order?: number;
   blob: Blob;
   mimeType: string;

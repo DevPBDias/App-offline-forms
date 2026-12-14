@@ -12,9 +12,16 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "SIGA - Formularios Ambientais",
-  description: "Cadastro ambiental offline para Anexos A, B e C",
+  title: "SIGFA - Sistema de gestão de formulários ambientais",
+  description: "Sistema SIGFA de cadastro ambiental offline para os Anexos A, B e C",
   manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {

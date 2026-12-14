@@ -2,11 +2,14 @@ const REPORT_LOGOS = [
   "/reports%20logo/logo_pilares_piaui.png",
   "/reports%20logo/logo_gov_piaui.png",
 ];
-const CACHE_NAME = "siga-shell-v4";
+const CACHE_NAME = "siga-shell-v6";
 const APP_SHELL = [
   "/",
   "/login",
   "/manifest.webmanifest",
+  "/logo_sigfa.png",
+  "/icon-192.png",
+  "/icon-512.png",
   "/icon.svg",
   ...REPORT_LOGOS,
 ];
@@ -14,7 +17,14 @@ const APP_SHELL = [
 function isCacheableAsset(url) {
   if (url.origin !== self.location.origin) return false;
   return url.pathname.startsWith("/_next/static/") ||
-    ["/manifest.webmanifest", "/icon.svg", ...REPORT_LOGOS].includes(url.pathname);
+    [
+      "/manifest.webmanifest",
+      "/logo_sigfa.png",
+      "/icon-192.png",
+      "/icon-512.png",
+      "/icon.svg",
+      ...REPORT_LOGOS,
+    ].includes(url.pathname);
 }
 
 self.addEventListener("install", (event) => {

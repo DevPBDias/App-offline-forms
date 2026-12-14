@@ -86,7 +86,7 @@ export default function LoginPage() {
   return (
     <main className="mx-auto grid min-h-screen w-full max-w-5xl content-center gap-5 px-4 py-8 md:grid-cols-2">
       <form onSubmit={submit} className="rounded-xl border border-teal-100 bg-white p-6 shadow-sm">
-        <p className="text-sm font-bold uppercase tracking-widest text-teal-700">SIGA</p>
+        <p className="text-sm font-bold uppercase tracking-widest text-teal-700">SIGFA</p>
         <h1 className="mt-2 text-2xl font-bold text-slate-950">Entrar online</h1>
         <label className="mt-6 block text-sm font-semibold text-slate-800" htmlFor="email">E-mail</label>
         <input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 w-full rounded-lg border border-teal-200 px-3 py-3" />

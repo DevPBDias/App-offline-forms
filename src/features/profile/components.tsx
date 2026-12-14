@@ -44,7 +44,7 @@ function Identity() {
   const name =
     typeof metadataName === "string" && metadataName.trim()
       ? metadataName.trim()
-      : (user.email?.split("@")[0] ?? "Usuário SIGA");
+      : (user.email?.split("@")[0] ?? "Usuário SIGFA");
 
   return (
     <section
@@ -124,7 +124,7 @@ function About() {
         </span>
         <div>
           <h2 id="profile-about-heading" className="font-bold text-slate-900">
-            Sobre o SIGA
+            Sobre o SIGFA
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             Formulários ambientais com suporte a preenchimento offline.

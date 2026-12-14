@@ -73,7 +73,7 @@ export function LocalVaultGate() {
         className="w-full rounded-2xl border border-teal-100 bg-white p-6 shadow-sm"
       >
         <p className="text-sm font-bold uppercase tracking-widest text-teal-700">
-          SIGA · Cofre local
+          SIGFA · Cofre local
         </p>
         <h1 className="mt-2 text-2xl font-bold text-slate-950">
           {setup ? "Configure seu PIN offline" : "Desbloqueie seus dados"}

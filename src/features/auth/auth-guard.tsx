@@ -3,7 +3,7 @@
 import { type ReactNode } from "react";
 import Link from "next/link";
 import { useAuth } from "@/features/auth/auth-provider";
-import { LoadingIndicator } from "@/components/loading-indicator";
+import { SplashScreen } from "@/components/splash-screen";
 import { LocalVaultGate } from "@/features/auth/local-vault-gate";
 import { OfflineLoginForm } from "@/features/auth/offline-login-form";
 
@@ -11,7 +11,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   const auth = useAuth();
 
   if (auth.status === "loading") {
-    return <LoadingIndicator label="Recuperando sessão..." className="p-6" />;
+    return <SplashScreen label="Recuperando sessão..." />;
   }
   if (auth.status === "vault-locked" || auth.status === "vault-setup") {
     return <LocalVaultGate />;

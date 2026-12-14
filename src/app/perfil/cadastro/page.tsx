@@ -22,7 +22,7 @@ function CadastroContent() {
           Convidar um novo membro
         </h2>
         <p className="mt-1 text-sm text-slate-600">
-          O membro receberá um convite por e-mail e poderá acessar o SIGA após
+          O membro receberá um convite por e-mail e poderá acessar o SIGFA após
           confirmar o endereço.
         </p>
       </div>

@@ -1,12 +1,24 @@
 {
-  "name": "SIGA - Formularios Ambientais",
-  "short_name": "SIGA",
+  "name": "SIGFA - Sistema de gestão de formulários ambientais",
+  "short_name": "SIGFA",
   "description": "Cadastro ambiental offline para os Anexos A, B e C",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
+  "background_color": "#ffffff",
   "theme_color": "#0f766e",
   "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",

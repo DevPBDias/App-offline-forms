@@ -4,7 +4,7 @@
   "description": "Cadastro ambiental offline para os Anexos A, B e C",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
+  "background_color": "#3A9F98",
   "theme_color": "#0f766e",
   "icons": [
     {

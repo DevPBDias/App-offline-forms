@@ -2,7 +2,7 @@ const REPORT_LOGOS = [
   "/reports%20logo/logo_pilares_piaui.png",
   "/reports%20logo/logo_gov_piaui.png",
 ];
-const CACHE_NAME = "siga-shell-v6";
+const CACHE_NAME = "siga-shell-v7";
 const APP_SHELL = [
   "/",
   "/login",
@@ -10,7 +10,6 @@ const APP_SHELL = [
   "/logo_sigfa.png",
   "/icon-192.png",
   "/icon-512.png",
-  "/icon.svg",
   ...REPORT_LOGOS,
 ];
 
@@ -22,7 +21,6 @@ function isCacheableAsset(url) {
       "/logo_sigfa.png",
       "/icon-192.png",
       "/icon-512.png",
-      "/icon.svg",
       ...REPORT_LOGOS,
     ].includes(url.pathname);
 }

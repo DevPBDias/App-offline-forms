@@ -15,10 +15,7 @@ import {
 } from "@/db/local-store";
 import { isSigaAdmin } from "@/features/auth/admin";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import {
-  SyncConflictError,
-  SyncSessionChangedError,
-} from "@/sync/sync-errors";
+import { SyncConflictError, SyncSessionChangedError } from "@/sync/sync-errors";
 import type { SyncTransport } from "@/sync/sync-service";
 
 type RemoteFormRecord = {
@@ -36,7 +33,9 @@ type LocalFormTable = typeof db.anexoA | typeof db.anexoB | typeof db.anexoC;
 
 const REMOTE_PAGE_SIZE = 500;
 
-export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransport {
+export function createSupabaseSyncTransport(
+  expectedUserId?: string,
+): SyncTransport {
   const supabase = createSupabaseBrowserClient();
 
   return {
@@ -45,7 +44,8 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
         data: { session },
         error: sessionError,
       } = await supabase.auth.getSession();
-      if (sessionError || !session) throw new Error("Sessao de autenticacao ausente");
+      if (sessionError || !session)
+        throw new Error("Sessao de autenticacao ausente");
       if (expectedUserId && session.user.id !== expectedUserId) {
         throw new SyncSessionChangedError();
       }
@@ -62,14 +62,19 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
         for (let offset = 0; ; offset += REMOTE_PAGE_SIZE) {
           let query = supabase
             .from(remote)
-            .select("id,owner_id,schema_version,data,created_at,updated_at,deleted_at")
+            .select(
+              "id,owner_id,schema_version,data,created_at,updated_at,deleted_at",
+            )
             .order("updated_at", { ascending: true })
             .order("id", { ascending: true })
             .range(offset, offset + REMOTE_PAGE_SIZE - 1);
           if (!admin) query = query.eq("owner_id", session.user.id);
 
           const { data, error } = await query;
-          if (error) throw new Error(`Falha ao receber formularios ${remote}: ${error.message}`);
+          if (error)
+            throw new Error(
+              `Falha ao receber formularios ${remote}: ${error.message}`,
+            );
 
           const records = (data ?? []) as unknown as RemoteFormRecord[];
           imported += await mergeRemoteRecords(local, records);
@@ -84,7 +89,8 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
         data: { session },
         error: sessionError,
       } = await supabase.auth.getSession();
-      if (sessionError || !session) throw new Error("Sessao de autenticacao ausente");
+      if (sessionError || !session)
+        throw new Error("Sessao de autenticacao ausente");
       if (
         (expectedUserId && session.user.id !== expectedUserId) ||
         (operation.actorId && operation.actorId !== session.user.id)
@@ -102,7 +108,10 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
               .delete()
               .eq("id", photographId)
               .eq("owner_id", session.user.id);
-            if (metadataDeleteError) throw new Error(`Falha ao excluir fotografia: ${metadataDeleteError.message}`);
+            if (metadataDeleteError)
+              throw new Error(
+                `Falha ao excluir fotografia: ${metadataDeleteError.message}`,
+              );
           }
           return;
         }
@@ -113,21 +122,31 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
               : photograph.mimeType === "image/jpeg"
                 ? "jpg"
                 : "bin";
-          const storagePath = photograph.storagePath ?? `${photograph.ownerId ?? session.user.id}/${photograph.recordId}/${photographId}.${extension}`;
+          const storagePath =
+            photograph.storagePath ??
+            `${photograph.ownerId ?? session.user.id}/${photograph.recordId}/${photographId}.${extension}`;
           const { error: storageDeleteError } = await supabase.storage
             .from("siga-photographs")
             .remove([storagePath]);
-          if (storageDeleteError) throw new Error(`Falha ao excluir arquivo: ${storageDeleteError.message}`);
+          if (storageDeleteError)
+            throw new Error(
+              `Falha ao excluir arquivo: ${storageDeleteError.message}`,
+            );
           const { error: metadataDeleteError } = await supabase
             .from("photographs")
             .delete()
             .eq("id", photographId)
             .eq("owner_id", photograph.ownerId ?? session.user.id);
-          if (metadataDeleteError) throw new Error(`Falha ao excluir metadados da fotografia: ${metadataDeleteError.message}`);
+          if (metadataDeleteError)
+            throw new Error(
+              `Falha ao excluir metadados da fotografia: ${metadataDeleteError.message}`,
+            );
           await deleteLocalPhotograph(photographId);
           return;
         }
-        await updateLocalPhotograph(photographId, { uploadStatus: "uploading" });
+        await updateLocalPhotograph(photographId, {
+          uploadStatus: "uploading",
+        });
 
         const extension =
           photograph.mimeType === "image/png"
@@ -135,34 +154,47 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
             : photograph.mimeType === "image/jpeg"
               ? "jpg"
               : "bin";
-        const storagePath = photograph.storagePath ?? `${photograph.ownerId ?? session.user.id}/${photograph.recordId}/${photographId}.${extension}`;
+        const storagePath =
+          photograph.storagePath ??
+          `${photograph.ownerId ?? session.user.id}/${photograph.recordId}/${photographId}.${extension}`;
         const uploaded = await supabase.storage
           .from("siga-photographs")
           .upload(storagePath, photograph.blob, {
             contentType: photograph.mimeType,
             upsert: true,
           });
-        if (uploaded.error) throw new Error(`Falha no upload da fotografia: ${uploaded.error.message}`);
+        if (uploaded.error)
+          throw new Error(
+            `Falha no upload da fotografia: ${uploaded.error.message}`,
+          );
 
-        const { error: metadataError } = await supabase.from("photographs").upsert({
-          id: photographId,
-          record_id: photograph.recordId,
-          record_type:
-            operation.payload.recordType ??
-            (await findRecordType(photograph.recordId)),
-          owner_id: photograph.ownerId ?? session.user.id,
-          mime_type: photograph.mimeType,
-          size: photograph.size,
-          captured_at: photograph.capturedAt,
-          latitude: photograph.latitude ?? null,
-          longitude: photograph.longitude ?? null,
-          original_name: photograph.originalName ?? null,
-          caption: photograph.caption?.trim() || null,
-          "order": photograph.order ?? 0,
-          storage_path: storagePath,
-          uploaded_at: new Date().toISOString(),
-        }, { onConflict: "id" });
-        if (metadataError) throw new Error(`Falha ao confirmar fotografia: ${metadataError.message}`);
+        const { error: metadataError } = await supabase
+          .from("photographs")
+          .upsert(
+            {
+              id: photographId,
+              record_id: photograph.recordId,
+              record_type:
+                operation.payload.recordType ??
+                (await findRecordType(photograph.recordId)),
+              owner_id: photograph.ownerId ?? session.user.id,
+              mime_type: photograph.mimeType,
+              size: photograph.size,
+              captured_at: photograph.capturedAt,
+              latitude: photograph.latitude ?? null,
+              longitude: photograph.longitude ?? null,
+              original_name: photograph.originalName ?? null,
+              caption: photograph.caption?.trim() || null,
+              order: photograph.order ?? 0,
+              storage_path: storagePath,
+              uploaded_at: new Date().toISOString(),
+            },
+            { onConflict: "id" },
+          );
+        if (metadataError)
+          throw new Error(
+            `Falha ao confirmar fotografia: ${metadataError.message}`,
+          );
 
         await updateLocalPhotograph(photographId, {
           uploadStatus: "uploaded",
@@ -201,7 +233,8 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
           })
           .eq("id", record.id)
           .eq("owner_id", record.ownerId);
-        if (error) throw new Error(`Falha ao excluir registro: ${error.message}`);
+        if (error)
+          throw new Error(`Falha ao excluir registro: ${error.message}`);
         return;
       }
 
@@ -211,7 +244,10 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
           .select("updated_at")
           .eq("id", record.id)
           .maybeSingle();
-        if (remote.error) throw new Error(`Falha ao verificar conflito: ${remote.error.message}`);
+        if (remote.error)
+          throw new Error(
+            `Falha ao verificar conflito: ${remote.error.message}`,
+          );
         if (remote.data?.updated_at) {
           const remoteUpdatedAt = Date.parse(remote.data.updated_at);
           const localUpdatedAt = Date.parse(record.updatedAt);
@@ -222,17 +258,21 @@ export function createSupabaseSyncTransport(expectedUserId?: string): SyncTransp
         }
       }
 
-      const { error } = await supabase.from(remoteTable).upsert({
-        id: record.id,
-        owner_id: record.ownerId,
-        schema_version: record.schemaVersion,
-        data: record.data,
-        sync_status: "synced",
-        created_at: record.createdAt,
-        updated_at: record.updatedAt,
-        deleted_at: record.deletedAt ?? null,
-      }, { onConflict: "id" });
-      if (error) throw new Error(`Falha ao sincronizar registro: ${error.message}`);
+      const { error } = await supabase.from(remoteTable).upsert(
+        {
+          id: record.id,
+          owner_id: record.ownerId,
+          schema_version: record.schemaVersion,
+          data: record.data,
+          sync_status: "synced",
+          created_at: record.createdAt,
+          updated_at: record.updatedAt,
+          deleted_at: record.deletedAt ?? null,
+        },
+        { onConflict: "id" },
+      );
+      if (error)
+        throw new Error(`Falha ao sincronizar registro: ${error.message}`);
     },
   };
 }
@@ -263,14 +303,17 @@ export async function mergeRemoteRecords(
       existing &&
       (existing.syncStatus !== "synced" ||
         Date.parse(record.updatedAt) <= Date.parse(existing.updatedAt))
-    ) continue;
+    )
+      continue;
     await putLocalRecord(tableName, record);
     imported += 1;
   }
   return imported;
 }
 
-async function findRecordType(recordId: string): Promise<"anexo_a" | "anexo_b" | "anexo_c"> {
+async function findRecordType(
+  recordId: string,
+): Promise<"anexo_a" | "anexo_b" | "anexo_c"> {
   if (await db.anexoA.get(recordId)) return "anexo_a";
   if (await db.anexoB.get(recordId)) return "anexo_b";
   return "anexo_c";

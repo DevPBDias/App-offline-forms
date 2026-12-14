@@ -1,8 +1,7 @@
 "use client";
 
 import { createContext, useContext, type ReactNode } from "react";
-import { Info, Mail, ShieldCheck, UserRound } from "lucide-react";
-import { ConnectionIndicator } from "@/components/connection-indicator";
+import { Info, Mail, UserRound } from "lucide-react";
 import { LogoutButton } from "@/features/auth/logout-button";
 import type { AuthPrincipal } from "@/features/auth/auth-provider";
 import packageInfo from "../../../package.json";
@@ -78,40 +77,6 @@ function Identity() {
   );
 }
 
-function Connection() {
-  const { mode } = useProfile();
-  return (
-    <section
-      className="rounded-2xl border border-teal-100 bg-white p-5 shadow-sm sm:p-6"
-      aria-labelledby="profile-connection-heading"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-800">
-            <ShieldCheck size={21} aria-hidden="true" />
-          </span>
-          <div className="min-w-0 flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <h2
-                id="profile-connection-heading"
-                className="font-bold text-slate-900"
-              >
-                Conta e conexão
-              </h2>
-              {mode === "online" ? <ConnectionIndicator /> : <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900">Offline</span>}
-            </div>
-            <p className="mt-1 text-sm leading-5 text-slate-600">
-              {mode === "online"
-                ? "Sessão Supabase ativa. Os registros podem ser preenchidos offline e sincronizados quando houver conexão."
-                : "Acesso local pelo PIN. Os dados ficam neste aparelho e só serão sincronizados depois de entrar online novamente."}
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function About() {
   return (
     <section
@@ -144,7 +109,6 @@ function Actions() {
 
 export const Profile = Object.assign(Root, {
   Identity,
-  Connection,
   About,
   Actions,
 });

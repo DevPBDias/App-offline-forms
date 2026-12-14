@@ -2,12 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import Link from "next/link";
-import {
-  ArrowDownToLine,
-  FileText,
-  Search,
-  X,
-} from "lucide-react";
+import { ArrowDownToLine, FileText, Search, X } from "lucide-react";
 import type { AnexoARecord, AnexoBRecord, AnexoCRecord } from "@/domain/types";
 import { LoadingSpinner } from "@/components/loading-indicator";
 
@@ -34,7 +29,6 @@ type RecordsContextValue = {
   onStatusChange: (value: RecordStatusFilter) => void;
   onSortChange: (value: "recent" | "oldest") => void;
   formatDate: (value: string) => string;
-  getStatusLabel: (item: RecordItem) => string;
   onGenerateOne: (item: RecordItem) => void;
   onOpen: (item: RecordItem) => void;
   onRemove: (item: RecordItem) => void;
@@ -156,7 +150,6 @@ function Card({ item }: { item: RecordItem }) {
     isAdmin,
     openingRecordId,
     formatDate,
-    getStatusLabel,
     onGenerateOne,
     onOpen,
     onRemove,
@@ -168,57 +161,106 @@ function Card({ item }: { item: RecordItem }) {
   const opening = openingRecordId === item.id;
 
   return (
-    <article className="grid gap-3 rounded-2xl border border-teal-100 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:grid-cols-[auto_1fr_auto] sm:items-center sm:gap-4">
-      <div className="flex min-h-10 items-center">
+    <article className="grid gap-3 rounded-2xl border border-teal-100 bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
+      <div className="flex min-h-10 items-center justify-between gap-3">
         <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
           {item.type}
+        </span>
+        <span
+          className={`rounded-full px-2.5 py-1 text-xs font-bold ${completed ? "bg-teal-100 text-teal-900" : "bg-teal-50 text-teal-800"}`}
+        >
+          {completed ? "Concluído" : "Rascunho"}
         </span>
       </div>
 
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          {item.isRemote ? <button type="button" disabled={opening} onClick={() => onOpen(item)} className="inline-flex items-center gap-2 text-left text-base font-bold text-slate-900 underline-offset-4 hover:text-teal-800 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-60">{opening ? <LoadingSpinner size="small" /> : null}{item.type === "Anexo A" ? "Diagnóstico de nascente" : item.type === "Anexo B" ? "Perfil ambiental" : "Propriedade rural"}</button> : <Link href={href} className="text-base font-bold text-slate-900 decoration-teal-600 underline-offset-4 hover:text-teal-800 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700">{item.type === "Anexo A" ? "Diagnóstico de nascente" : item.type === "Anexo B" ? "Perfil ambiental" : "Propriedade rural"}</Link>}
-          <span
-            className={`rounded-full px-2.5 py-1 text-xs font-bold ${completed ? "bg-teal-100 text-teal-900" : "bg-teal-50 text-teal-800"}`}
-          >
-            {completed ? "Concluído" : "Rascunho"}
-          </span>
+        <div className="flex flex-col items-start">
+          {item.isRemote ? (
+            <button
+              type="button"
+              disabled={opening}
+              onClick={() => onOpen(item)}
+              className="inline-flex items-center gap-2 text-left text-base font-bold text-slate-900 underline-offset-4 hover:text-teal-800 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700 disabled:opacity-60"
+            >
+              {opening ? <LoadingSpinner size="small" /> : null}
+              {item.type === "Anexo A"
+                ? "Diagnóstico de nascente"
+                : item.type === "Anexo B"
+                  ? "Perfil ambiental"
+                  : "Propriedade rural"}
+            </button>
+          ) : (
+            <Link
+              href={href}
+              className="text-base font-bold text-slate-900 decoration-teal-600 underline-offset-4 hover:text-teal-800 hover:underline focus-visible:outline-2 focus-visible:outline-teal-700"
+            >
+              {item.type === "Anexo A"
+                ? "Diagnóstico de nascente"
+                : item.type === "Anexo B"
+                  ? "Perfil ambiental"
+                  : "Propriedade rural"}
+            </Link>
+          )}
         </div>
-        <p className="mt-1 text-sm text-slate-600">
-          Atualizado em {formatDate(item.record.updatedAt)}
-          {item.authorEmail ? <><span className="mx-2 text-teal-300" aria-hidden="true">·</span>Criado por {item.authorEmail}</> : null}
-          {item.isRemote ? <><span className="mx-2 text-teal-300" aria-hidden="true">·</span>Criado em {formatDate(item.record.createdAt)}</> : null}
-          <span className="mx-2 text-teal-300" aria-hidden="true">
-            ·
-          </span>
-          {getStatusLabel(item)}
-        </p>
+        <div className="mt-1 flex flex-col items-start gap-0.5 text-sm text-slate-600">
+          <p>Atualizado em {formatDate(item.record.updatedAt)}</p>
+          {item.authorEmail ? <p>Criado por {item.authorEmail}</p> : null}
+        </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-teal-50 pt-3 sm:border-0 sm:pt-0">
-        {item.isRemote ? <button type="button" disabled={opening} onClick={() => onOpen(item)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60">{opening ? <><LoadingSpinner size="small" tone="inverse" />Carregando...</> : <><FileText size={17} aria-hidden="true" />Editar / ver</>}</button> : <Link href={href} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700">
-          <FileText size={17} aria-hidden="true" />
-          Editar / ver
-        </Link>}
+      <div className="grid w-full grid-cols-3 items-center gap-2 border-t border-teal-50 pt-3 sm:col-span-3">
+        {item.isRemote ? (
+          <button
+            type="button"
+            disabled={opening}
+            onClick={() => onOpen(item)}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-teal-700 bg-teal-700 px-1.5 text-center text-xs font-bold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60"
+          >
+            {opening ? (
+              <>
+                <LoadingSpinner size="small" tone="inverse" />
+                Abrindo
+              </>
+            ) : (
+              <>
+                <FileText size={15} aria-hidden="true" />
+                <span>Ver</span>
+              </>
+            )}
+          </button>
+        ) : (
+          <Link
+            href={href}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-teal-700 bg-teal-700 px-1.5 text-center text-xs font-bold text-white transition-colors hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+          >
+            <FileText size={15} aria-hidden="true" />
+            <span>Editar</span>
+          </Link>
+        )}
         <button
           type="button"
           disabled={generating || !completed}
-          title={completed ? undefined : "Conclua o formulário para baixar o PDF."}
+          title={
+            completed ? undefined : "Conclua o formulário para baixar o PDF."
+          }
           onClick={() => onGenerateOne(item)}
-          className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-slate-700 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50"
+          className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-teal-200 px-1.5 text-center text-xs font-semibold text-slate-700 transition-colors hover:border-teal-500 hover:bg-teal-50 hover:text-teal-800 disabled:opacity-50"
         >
-          <ArrowDownToLine size={17} aria-hidden="true" />
-          {completed ? "Baixar PDF" : "Conclua para baixar PDF"}
+          <ArrowDownToLine size={15} aria-hidden="true" />
+          <span>{completed ? "Baixar" : "Concluir"}</span>
         </button>
-        {isAdmin ? <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onRemove(item)}
-              className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-teal-800 hover:bg-teal-50"
-            >
-              <X size={17} aria-hidden="true" /> Excluir registro
-            </button>
-        </div> : null}
+        {isAdmin ? (
+          <button
+            type="button"
+            onClick={() => onRemove(item)}
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-teal-200 px-1.5 text-center text-xs font-semibold text-teal-800 transition-colors hover:border-teal-500 hover:bg-teal-50"
+          >
+            <X size={15} aria-hidden="true" />
+            <span>Excluir</span>
+          </button>
+        ) : (
+          <span aria-hidden="true" />
+        )}
       </div>
     </article>
   );

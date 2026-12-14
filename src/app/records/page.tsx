@@ -21,7 +21,7 @@ import { createSupabaseSyncTransport } from "@/sync/supabase-transport";
 import { LoadingIndicator, LoadingSpinner } from "@/components/loading-indicator";
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(new Date(value));
 }
 
 type AdminRecordRow = {
@@ -266,20 +266,10 @@ function RecordsList() {
     } finally { setGenerating(false); }
   }
 
-  function getStatusLabel(item: RecordItem) {
-    switch (item.record.syncStatus) {
-      case "synced": return "Sincronizado";
-      case "syncing": return "Sincronizando";
-      case "error": return "Falha na sincronização";
-      case "pending": return "Aguardando sincronização";
-      default: return "Salvo neste aparelho";
-    }
-  }
-
   const compoundValue = {
     items: filteredItems, search, status, sort, generating, isAdmin: admin, openingRecordId,
     onSearchChange: setSearch, onStatusChange: setStatus, onSortChange: setSort,
-    formatDate, getStatusLabel,
+    formatDate,
     onOpen: (item: RecordItem) => void openItem(item),
     onGenerateOne: (item: RecordItem) => void generateOne(item),
     onRemove: (item: RecordItem) => void remove(item),

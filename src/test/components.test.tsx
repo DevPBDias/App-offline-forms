@@ -359,7 +359,6 @@ describe("main components", () => {
           onStatusChange: vi.fn(),
           onSortChange: vi.fn(),
           formatDate: () => "20/11/2026",
-          getStatusLabel: () => "Salvo neste aparelho",
           onGenerateOne: vi.fn(),
           onOpen: vi.fn(),
           onRemove: vi.fn(),
@@ -370,7 +369,7 @@ describe("main components", () => {
     );
 
     expect(
-      screen.getByRole("button", { name: "Conclua para baixar PDF" }),
+      screen.getByRole("button", { name: "Concluir" }),
     ).toBeDisabled();
   });
 });

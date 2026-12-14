@@ -79,12 +79,11 @@ function Root({
 }
 
 function Header() {
-  const { firstName } = useHome();
   return (
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-          Olá, {firstName}
+          SIGFA
         </h1>
         <p className="mt-1 max-w-xl text-sm leading-6 text-slate-600">
           O que você precisa registrar hoje?
@@ -157,6 +156,9 @@ function FormGrid() {
           <FormCard key={form.type} form={form} />
         ))}
       </div>
+      <p className="mt-4 text-center text-xs text-slate-500">
+        Desenvolvido por Dev Paulo Bruno Dias
+      </p>
     </section>
   );
 }
